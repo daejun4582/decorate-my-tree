@@ -5,7 +5,7 @@ import { getUser } from "@/lib/auth";
 import { addLetter } from "@/lib/db";
 import { PAPERS } from "@/lib/papers";
 import { isLetterOrnament } from "@/lib/ornaments";
-import type { Letter } from "@/lib/types";
+import { letterSize, type Letter } from "@/lib/types";
 
 export async function POST(req: Request, { params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
@@ -26,6 +26,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ usernam
   const letter: Letter = {
     id: Date.now().toString(36) + randomBytes(3).toString("hex"),
     from, memo, paper, ornament,
+    size: letterSize(body.size),
     createdAt: new Date().toISOString(),
   };
   await addLetter(user.username, letter);

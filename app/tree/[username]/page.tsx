@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import TreeScene from "@/components/TreeScene";
 import ModelThumb from "@/components/ModelThumb";
 import { LETTER_ORNAMENTS } from "@/lib/ornaments";
+import { LETTER_SIZES } from "@/lib/types";
 import { PAPERS, getPaper } from "@/lib/papers";
 import type { PublicLetter, TreeConfig } from "@/lib/types";
 
@@ -164,6 +165,7 @@ export default function TreePage() {
 function WriteLetter({ to, username, onClose, onDone }: { to: string; username: string; onClose: () => void; onDone: () => void }) {
   const [ornament, setOrnament] = useState<string | null>(null);
   const [paper, setPaper] = useState(PAPERS[0].id);
+  const [size, setSize] = useState(1);
   const [from, setFrom] = useState("");
   const [memo, setMemo] = useState("");
   const [error, setError] = useState("");
@@ -182,7 +184,7 @@ function WriteLetter({ to, username, onClose, onDone }: { to: string; username: 
     const res = await fetch(`/api/letters/${username}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ornament, paper, from, memo }),
+      body: JSON.stringify({ ornament, paper, from, memo, size }),
     });
     setBusy(false);
     if (!res.ok) return setError((await res.json()).error ?? "다시 시도해주세요.");
@@ -201,6 +203,15 @@ function WriteLetter({ to, username, onClose, onDone }: { to: string; username: 
             <button key={o.key} title={o.name} className={ornament === o.key ? "on" : ""} onClick={() => { setOrnament(o.key); setError(""); }}>
               {o.file ? <ModelThumb file={o.file} alt={o.name} /> : <span className="e">🎄</span>}
               {o.name}
+            </button>
+          ))}
+        </div>
+
+        <div className="size-row" role="group" aria-label="장식 크기">
+          <span>크기</span>
+          {LETTER_SIZES.map((x) => (
+            <button key={x.value} className={size === x.value ? "on" : ""} onClick={() => setSize(x.value)}>
+              <i style={{ width: 10 * x.value + 6, height: 10 * x.value + 6 }} />{x.label}
             </button>
           ))}
         </div>

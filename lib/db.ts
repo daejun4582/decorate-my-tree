@@ -4,7 +4,7 @@
 // 없으면(로컬 개발) lib/store.ts 를 통해 프로젝트의 .data/ 폴더에 JSON으로 저장해요.
 // ─────────────────────────────────────────────────────────────
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
-import { SCHEMA } from "./schema";
+import { MIGRATIONS, SCHEMA } from "./schema";
 import { readAll, readJSON, writeJSON } from "./store";
 import type { Letter, TreeConfig } from "./types";
 
@@ -28,8 +28,17 @@ async function db() {
   sqlFn ??= neon(DB_URL!);
   schemaReady ??= (async () => {
     // 테이블이 이미 다 있으면 쿼리 1번으로 끝 (서버가 새로 켜질 때마다 4번씩 하지 않게)
-    const [r] = (await sqlFn!`SELECT to_regclass('public.letters') IS NOT NULL AS ok`) as { ok: boolean }[];
-    if (r?.ok) return;
+    const [r] = (await sqlFn!`
+      SELECT to_regclass('public.letters') IS NOT NULL AS ok,
+             EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'letters' AND column_name = 'size') AS has_size`) as {
+      ok: boolean;
+      has_size: boolean;
+    }[];
+    if (r?.ok && r.has_size) return;
+    if (r?.ok) {
+      for (const m of MIGRATIONS) await sqlFn!.query(m);
+      return;
+    }
     const statements = SCHEMA
       .split("\n")
       .filter((l) => !l.trim().startsWith("--"))
@@ -56,13 +65,14 @@ const toUser = (r: UserRow): User => ({
   createdAt: new Date(r.created_at).toISOString(),
 });
 
-type LetterRow = { id: string; from_name: string; memo: string; paper: string; ornament: string; created_at: string | Date };
+type LetterRow = { id: string; from_name: string; memo: string; paper: string; ornament: string; size: number | null; created_at: string | Date };
 const toLetter = (r: LetterRow): Letter => ({
   id: r.id,
   from: r.from_name,
   memo: r.memo,
   paper: r.paper,
   ornament: r.ornament,
+  size: r.size ?? 1,
   createdAt: new Date(r.created_at).toISOString(),
 });
 
@@ -144,7 +154,7 @@ export async function addLetter(owner: string, l: Letter): Promise<void> {
   if (!usingPostgres) return writeJSON(`letters/${owner}/${l.id}.json`, l);
   const sql = await db();
   await sql`
-    INSERT INTO letters (id, owner, from_name, memo, paper, ornament, created_at)
-    VALUES (${l.id}, ${owner}, ${l.from}, ${l.memo}, ${l.paper}, ${l.ornament}, ${l.createdAt})
+    INSERT INTO letters (id, owner, from_name, memo, paper, ornament, size, created_at)
+    VALUES (${l.id}, ${owner}, ${l.from}, ${l.memo}, ${l.paper}, ${l.ornament}, ${l.size ?? 1}, ${l.createdAt})
     ON CONFLICT (id) DO NOTHING`;
 }

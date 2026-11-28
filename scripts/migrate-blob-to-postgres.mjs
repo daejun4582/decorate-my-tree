@@ -112,8 +112,8 @@ let lNew = 0;
 for (const { pathname, d: l } of letters) {
   const owner = pathname.split("/")[1];
   const r = await sql`
-    INSERT INTO letters (id, owner, from_name, memo, paper, ornament, created_at)
-    SELECT ${l.id}, ${owner}, ${l.from}, ${l.memo}, ${l.paper ?? "snow"}, ${ornamentOf(l)}, ${l.createdAt}
+    INSERT INTO letters (id, owner, from_name, memo, paper, ornament, size, created_at)
+    SELECT ${l.id}, ${owner}, ${l.from}, ${l.memo}, ${l.paper ?? "snow"}, ${ornamentOf(l)}, ${l.size ?? 1}, ${l.createdAt}
     WHERE EXISTS (SELECT 1 FROM users WHERE username = ${owner})
     ON CONFLICT (id) DO NOTHING RETURNING id`;
   if (r.length) lNew++;

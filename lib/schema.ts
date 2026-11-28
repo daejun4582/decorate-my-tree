@@ -24,8 +24,14 @@ CREATE TABLE IF NOT EXISTS letters (
   memo       text NOT NULL,
   paper      text NOT NULL,
   ornament   text NOT NULL,
+  size       real NOT NULL DEFAULT 1,  -- 편지 장식 크기
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS letters_owner_idx ON letters (owner, created_at);
 `;
+
+/** 이미 만들어진 DB에 나중에 추가한 칼럼들 (여러 번 실행해도 안전) */
+export const MIGRATIONS = [
+  "ALTER TABLE letters ADD COLUMN IF NOT EXISTS size real NOT NULL DEFAULT 1",
+];

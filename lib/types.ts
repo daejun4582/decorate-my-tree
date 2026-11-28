@@ -1,4 +1,7 @@
 // 트리 / 편지 데이터 모양 (서버와 브라우저가 같이 씁니다)
+import { ROOM_THEMES } from "./themes";
+
+const ROOM_THEME_IDS = ROOM_THEMES.map((t) => t.id);
 
 export type Decoration = {
   id: string;
@@ -6,12 +9,14 @@ export type Decoration = {
   color: string;
   scale: number;
   position: [number, number, number];
+  rotation?: number; // 바라보는 방향 (라디안, 0 = 카메라 정면). 없으면 예전처럼 트리 바깥쪽
 };
 
 export type TreeConfig = {
   title: string;
   treeModel: string; // KayKit 트리 모델 key (lib/asset-manifest.json), 없으면 기본 도형 트리
   treeColor: string; // KayKit 트리에선 흰색 = 원래 색, 다른 색 = 그 색을 곱해요
+  pastelPalette: string; // 파스텔 클레이 트리 색 조합 (lib/pastelTree.ts)
   trunkColor: string;
   treeHeight: number; // 0.7 ~ 1.4
   treeWidth: number; // 0.7 ~ 1.4
@@ -19,7 +24,8 @@ export type TreeConfig = {
   showStar: boolean;
   lights: boolean; // 반짝이 전구
   snow: boolean; // 눈 내리기
-  bgColor: string;
+  bgColor: string; // 벽지 색
+  roomTheme: string; // 방 테마 id (lib/themes.ts)
   hideCount: boolean; // 편지 개수 숨기기
   decorations: Decoration[];
 };
@@ -30,6 +36,7 @@ export type Letter = {
   memo: string; // 내용
   paper: string; // 편지지 id (lib/papers.ts)
   ornament: string; // 나무에 달릴 KayKit 장식 key (lib/ornaments.ts)
+  size?: number; // 장식 크기 (0.75 작게 / 1 보통 / 1.35 크게)
   createdAt: string;
 };
 
@@ -38,8 +45,9 @@ export type PublicLetter = Omit<Letter, "memo"> & { memo?: string };
 
 export const DEFAULT_TREE: TreeConfig = {
   title: "나의 크리스마스 트리",
-  treeModel: "christmas_tree_plain", // 빈 트리 (친구들 편지 장식만 보이게)
+  treeModel: "pastel_clay", // 새로 가입하면 파스텔 클레이 트리 (KayKit 트리도 고를 수 있어요)
   treeColor: "#ffffff",
+  pastelPalette: "lavender",
   trunkColor: "#7a4a2a",
   treeHeight: 1,
   treeWidth: 1,
@@ -47,7 +55,8 @@ export const DEFAULT_TREE: TreeConfig = {
   showStar: true, // 빈 트리엔 별이 없어서 켜둬요 (다른 KayKit 트리는 별이 붙어 있음)
   lights: true,
   snow: true,
-  bgColor: "#2a1f2e",
+  bgColor: "#5b4066",
+  roomTheme: "snowglobe",
   hideCount: false,
   decorations: [],
 };
@@ -65,6 +74,7 @@ export function sanitizeTree(input: unknown): TreeConfig {
     title: String(t.title ?? d.title).slice(0, 30) || d.title,
     treeModel: typeof t.treeModel === "string" && /^[a-z0-9_]{1,60}$/.test(t.treeModel) ? t.treeModel : d.treeModel,
     treeColor: color(t.treeColor, d.treeColor),
+    pastelPalette: typeof t.pastelPalette === "string" && /^[a-z]{1,20}$/.test(t.pastelPalette) ? t.pastelPalette : d.pastelPalette,
     trunkColor: color(t.trunkColor, d.trunkColor),
     treeHeight: clamp(t.treeHeight, 0.7, 1.4, 1),
     treeWidth: clamp(t.treeWidth, 0.7, 1.4, 1),
@@ -72,7 +82,9 @@ export function sanitizeTree(input: unknown): TreeConfig {
     showStar: t.showStar !== false,
     lights: t.lights !== false,
     snow: t.snow !== false,
+    // 예전 기본 벽지(밤색)였던 트리는 새 기본 테마로 바꿔줘요
     bgColor: color(t.bgColor, d.bgColor),
+    roomTheme: typeof t.roomTheme === "string" && ROOM_THEME_IDS.includes(t.roomTheme) ? t.roomTheme : d.roomTheme,
     hideCount: t.hideCount === true,
     decorations: (Array.isArray(t.decorations) ? t.decorations : [])
       .slice(0, 200)
@@ -84,6 +96,7 @@ export function sanitizeTree(input: unknown): TreeConfig {
         position: (Array.isArray(x.position) ? x.position : [0, 0, 0])
           .slice(0, 3)
           .map((n) => clamp(n, -10, 10, 0)) as [number, number, number],
+        ...(typeof x.rotation === "number" && isFinite(x.rotation) ? { rotation: clamp(x.rotation, -7, 7, 0) } : {}),
       })),
   };
 }
@@ -94,3 +107,14 @@ export function openDate(now = new Date()): Date {
   if (env) return new Date(env);
   return new Date(`${now.getFullYear()}-12-25T00:00:00+09:00`);
 }
+
+/** 편지 장식 크기: 작게 / 보통 / 크게 */
+export const LETTER_SIZES = [
+  { value: 0.75, label: "작게" },
+  { value: 1, label: "보통" },
+  { value: 1.35, label: "크게" },
+];
+export const letterSize = (n: unknown) => {
+  const v = typeof n === "number" && isFinite(n) ? n : 1;
+  return Math.min(1.6, Math.max(0.6, v));
+};

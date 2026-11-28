@@ -5,11 +5,16 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
-  ASSETS, HAS_KAYKIT, KAY_SCALE, ORNAMENT_SIZE, buildStar, cloneModel, createAsset, fileOf, isLoaded, loadModels, treeFileOf, wasTried,
+  ASSETS, HAS_KAYKIT, KAY_SCALE, ORNAMENT_SIZE, buildStar, cloneModel, createAsset, fileOf, isLoaded, loadModels, treeFileOf,
+  PASTEL_TREE_KEY, usesOwnStar, wasTried,
 } from "@/lib/assets";
-import type { Decoration, PublicLetter, TreeConfig } from "@/lib/types";
+import { buildPastelTree } from "@/lib/pastelTree";
+import { getTheme } from "@/lib/themes";
+import { buildBackdrop, glowSprite, softDot } from "@/lib/backdrop";
+import { letterSize, type Decoration, type PublicLetter, type TreeConfig } from "@/lib/types";
 
-export type Tool = { type: string; color: string; scale: number } | "erase" | null;
+/** 꾸미기 도구: 소품 놓기 / 지우개 / 고르기(놓은 소품을 골라 방향·크기·위치 바꾸기) */
+export type Tool = { type: string; color: string; scale: number; rotation: number } | "erase" | "select" | null;
 
 type Props = {
   tree: TreeConfig;
@@ -19,9 +24,12 @@ type Props = {
   onPlace?: (d: Decoration) => void;
   onRemove?: (id: string) => void;
   onLetterClick?: (l: PublicLetter) => void;
+  selectedId?: string | null; // 고르기 도구로 고른 소품
+  onSelect?: (id: string | null) => void;
+  onMoveSelected?: (position: [number, number, number]) => void;
 };
 
-const CARPET = HAS_KAYKIT ? fileOf("carpet_round_large") : undefined;
+const CARPET = HAS_KAYKIT ? fileOf("carpet_round_large") : undefined; // 배경(lib/backdrop.ts)에서 써요 — 미리 불러오기용
 
 // KayKit 모델이 없을 때 쓰는 기본 도형 트리 (y=밑면 높이, h=높이, r=밑면 반지름)
 const LAYERS = [
@@ -34,54 +42,6 @@ function seeded(s: string) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) % 10000) / 10000;
-}
-
-function buildRoom(bg: string) {
-  const room = new THREE.Group();
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 40), new THREE.MeshStandardMaterial({ color: "#6b4a3a", roughness: 0.9 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  floor.userData.floor = true;
-  room.add(floor);
-
-  const carpet = CARPET && cloneModel(CARPET, "#ffffff", { scale: KAY_SCALE * 1.5 });
-  if (carpet) {
-    carpet.position.y = 0.005;
-    carpet.traverse((o) => (o.userData.floor = true));
-    room.add(carpet);
-  } else {
-    const rug = new THREE.Mesh(new THREE.CircleGeometry(2.4, 32), new THREE.MeshStandardMaterial({ color: "#a83232", roughness: 1 }));
-    rug.rotation.x = -Math.PI / 2;
-    rug.position.y = 0.01;
-    rug.receiveShadow = true;
-    rug.userData.floor = true;
-    room.add(rug);
-  }
-
-  const wallColor = new THREE.Color(bg).offsetHSL(0, 0, 0.12);
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 14), new THREE.MeshStandardMaterial({ color: wallColor, roughness: 1 }));
-  wall.position.set(0, 7, -5);
-  wall.receiveShadow = true;
-  // 창문 (밖은 눈 오는 밤)
-  const win = new THREE.Group();
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.2, 0.15), new THREE.MeshStandardMaterial({ color: "#4a2f22" }));
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.9), new THREE.MeshBasicMaterial({ color: "#14204a" }));
-  glass.position.z = 0.08;
-  const barV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.9, 0.05), frame.material);
-  const barH = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 0.05), frame.material);
-  barV.position.z = barH.position.z = 0.1;
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(0.25, 20), new THREE.MeshBasicMaterial({ color: "#fff6c9" }));
-  moon.position.set(0.6, 0.8, 0.09);
-  win.add(frame, glass, barV, barH, moon);
-  const rnd = seeded("stars");
-  for (let i = 0; i < 18; i++) {
-    const s = new THREE.Mesh(new THREE.CircleGeometry(0.02 + rnd() * 0.02, 5), new THREE.MeshBasicMaterial({ color: "#fff" }));
-    s.position.set((rnd() - 0.5) * 2.1, (rnd() - 0.5) * 2.7, 0.09);
-    win.add(s);
-  }
-  win.position.set(-3.6, 3.8, -4.9);
-  room.add(wall, win);
-  return room;
 }
 
 /** 기본 도형 트리 (KayKit이 없을 때) */
@@ -139,7 +99,8 @@ export default function TreeScene(props: Props) {
     const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envMap;
     scene.environmentIntensity = 0.55;
-    scene.add(new THREE.HemisphereLight("#fff4e0", "#3a2a30", 0.8));
+    const hemi = new THREE.HemisphereLight("#fff4e0", "#3a2a30", 0.8);
+    scene.add(hemi);
     const sun = new THREE.DirectionalLight("#fff6ea", 1.3);
     sun.position.set(3, 8, 5);
     sun.castShadow = true;
@@ -170,11 +131,16 @@ export default function TreeScene(props: Props) {
     let ghostKey = "";
     let snow: THREE.Points | null = null;
     let star: THREE.Object3D | null = null;
+    let fireLevel = 8;
+    let selBox: THREE.BoxHelper | null = null;
+    let backdropUpdate: (t: number) => void = () => {};
+    let decoObjs = new Map<string, THREE.Object3D>();
 
     const clock = new THREE.Clock();
     const rebuild = () => {
       const { tree, letters = [], mode } = propsRef.current;
-      const treeFile = treeFileOf(tree.treeModel);
+      const treeFile = treeFileOf(tree.treeModel, tree.showStar);
+      const theme = getTheme(tree.roomTheme);
 
       // 아직 안 불러온 KayKit 모델이 있으면 불러오고 다시 그리기
       const needed = [
@@ -193,24 +159,38 @@ export default function TreeScene(props: Props) {
       hovered = null;
       snow = null;
       star = null;
-      scene.background = new THREE.Color(tree.bgColor);
-      content.add(buildRoom(tree.bgColor));
+      const backdrop = buildBackdrop(theme, tree.bgColor);
+      content.add(backdrop.group);
+      scene.background = backdrop.background;
+      scene.fog = backdrop.fog;
+      backdropUpdate = backdrop.update;
+      hemi.color.set(theme.hemiSky);
+      hemi.groundColor.set(theme.hemiGround);
+      hemi.intensity = theme.hemi;
+      sun.intensity = theme.moon;
+      sun.color.set(theme.kind === "outdoor" ? "#dfe4ff" : "#fff6ea");
+      fireLevel = theme.fire;
+      selBox = null;
+      decoObjs = new Map();
 
       const w = tree.treeWidth, h = tree.treeHeight;
 
       // ── 트리 ──
-      const treeObj =
-        (treeFile && isLoaded(treeFile) && cloneModel(treeFile, tree.treeColor, { scale: 1 })) ||
-        (treeFile && !wasTried(treeFile) ? null : buildBasicTree(tree)); // KayKit 불러오는 중이면 잠깐 비워둠
+      const isPastel = tree.treeModel === PASTEL_TREE_KEY;
+      const treeObj = isPastel
+        ? buildPastelTree(tree.pastelPalette, tree.showStar)
+        : (treeFile && isLoaded(treeFile) && cloneModel(treeFile, tree.treeColor, { scale: 1 })) ||
+          (treeFile && !wasTried(treeFile) ? null : buildBasicTree(tree)); // KayKit 불러오는 중이면 잠깐 비워둠
       const surfaces: THREE.Object3D[] = [];
       let top = 3.6 * h;
       if (treeObj) {
-        if (treeFile && isLoaded(treeFile)) treeObj.scale.set(KAY_SCALE * w, KAY_SCALE * h, KAY_SCALE * w);
+        if (isPastel) treeObj.scale.set(0.82 * w, 0.82 * h, 0.82 * w); // KayKit 트리와 비슷한 키로
+        else if (treeFile && isLoaded(treeFile)) treeObj.scale.set(KAY_SCALE * w, KAY_SCALE * h, KAY_SCALE * w);
         treeObj.traverse((o) => {
-          if ((o as THREE.Mesh).isMesh) {
-            o.userData.surface = true;
-            surfaces.push(o);
-          }
+          if (!(o as THREE.Mesh).isMesh) return;
+          // 파스텔 트리는 층·기둥만 표면 (가랜드·별 제외), 나머지 트리는 전체
+          if (!isPastel) o.userData.surface = true;
+          if (o.userData.surface) surfaces.push(o);
         });
         content.add(treeObj);
         content.updateMatrixWorld(true);
@@ -226,8 +206,9 @@ export default function TreeScene(props: Props) {
         return hit ? hit.point.add(dir.multiplyScalar(-offset)) : null;
       };
 
-      if (tree.showStar) {
-        star = buildStar(tree.starColor, 1.3, 0.9);
+      // KayKit 트리는 자기 별이 있어요 (빈 트리도 "꼭대기 별"을 켜면 KayKit 별을 남겨요)
+      if (tree.showStar && !usesOwnStar(tree.treeModel)) {
+        star = buildStar(tree.starColor, 0.8, 0.5);
         star.position.y = top + 0.15;
         content.add(star);
       }
@@ -263,30 +244,56 @@ export default function TreeScene(props: Props) {
         if (!o) continue;
         o.scale.multiplyScalar(d.scale);
         o.position.set(d.position[0] * w, d.position[1] * h, d.position[2] * w);
-        o.rotation.y = Math.atan2(o.position.x, o.position.z);
+        // 고른 방향을 그대로 (예전 데이터는 트리 바깥쪽을 보게)
+        o.rotation.y = d.rotation ?? Math.atan2(o.position.x, o.position.z);
         o.traverse((c) => (c.userData.decoId = d.id));
         content.add(o);
+        decoObjs.set(d.id, o);
         pop(o, d.id);
       }
+      const selId = propsRef.current.selectedId;
+      if (mode === "edit" && selId && decoObjs.has(selId)) {
+        selBox = new THREE.BoxHelper(decoObjs.get(selId)!, "#ff5fa2");
+        content.add(selBox);
+      }
 
-      // ── 편지 = 친구가 고른 KayKit 장식. 편지 id로 자리를 정해서 항상 같은 곳에 달려요 ──
-      letters.forEach((l, i) => {
+      // ── 편지 = 친구가 고른 KayKit 장식 ──
+      // 자리 정하기: 편지마다 후보 자리를 여러 개 뽑고, 이미 달린 편지들과 가장 멀리 떨어진 곳을 골라요.
+      // (편지 id로 정해서 다시 열어도 같은 자리, 먼저 달린 편지는 자리가 안 바뀌어요)
+      const placed: { p: THREE.Vector3; s: number }[] = [];
+      letters.forEach((l) => {
         const orn = createAsset(l.ornament, "#ffffff");
         if (!orn) return; // 모델 불러오는 중 → 다 불러오면 다시 그려짐
         const rnd = seeded(l.id);
-        // 황금비 순서로 고르게 퍼뜨리기 (카메라가 보는 앞쪽 위주, 먼저 온 편지는 항상 같은 자리)
-        const angle = (((i * 0.618034 + 0.31) % 1) - 0.5) * 2.6 + (rnd() - 0.5) * 0.15;
-        const y = top * (0.2 + ((i * 0.381966 + 0.55) % 1) * 0.6);
-        const p = surfacePoint(y, angle, ORNAMENT_SIZE * 0.45) ?? new THREE.Vector3(Math.sin(angle) * 1.2, y, Math.cos(angle) * 1.2);
+        const size = letterSize(l.size);
+        let best: THREE.Vector3 | null = null;
+        let bestAngle = 0;
+        let bestScore = -Infinity;
+        for (let k = 0; k < 16; k++) {
+          const angle = (rnd() - 0.5) * 2.5; // 카메라가 보는 앞쪽 위주
+          const yr = 0.18 + rnd() * 0.62;
+          const p = surfacePoint(top * yr, angle, ORNAMENT_SIZE * 0.45 * size);
+          if (!p) continue;
+          let score: number;
+          if (!placed.length) score = -Math.abs(angle) - Math.abs(yr - 0.45); // 첫 편지는 정면 가운데쯤
+          else score = Math.min(...placed.map((q) => p.distanceTo(q.p) - 0.18 * (q.s + size)));
+          if (score > bestScore) [best, bestScore, bestAngle] = [p, score, angle];
+        }
+        const p = best ?? new THREE.Vector3(0, top * 0.5, 1.2);
+        placed.push({ p, s: size });
         const holder = new THREE.Group(); // 흔들림/호버용 손잡이
         orn.position.y = -ORNAMENT_SIZE * 0.5;
-        holder.add(orn);
+        const halo = glowSprite("#fff1cc", 0.4);
+        halo.scale.setScalar(ORNAMENT_SIZE * 1.7);
+        halo.position.set(0, -ORNAMENT_SIZE * 0.45, -0.08);
+        holder.add(halo, orn);
         holder.position.copy(p);
-        holder.rotation.y = angle;
-        holder.scale.setScalar(1.35); // 편지 장식은 조금 크게
+        holder.rotation.y = bestAngle;
+        holder.scale.setScalar(1.15 * size); // 편지 장식은 조금 크게 (뒤에 은은한 빛이 있어서 작아도 잘 보여요)
         holder.userData.phase = rnd() * 6;
         holder.userData.baseY = p.y;
         holder.userData.from = l.from;
+        holder.userData.halo = halo;
         holder.traverse((c) => (c.userData.letter = l));
         content.add(holder);
         letterObjs.push(holder);
@@ -303,7 +310,7 @@ export default function TreeScene(props: Props) {
         }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute("position", new THREE.BufferAttribute(arr, 3));
-        snow = new THREE.Points(geo, new THREE.PointsMaterial({ color: "#ffffff", size: 0.06, transparent: true, opacity: 0.85 }));
+        snow = new THREE.Points(geo, new THREE.PointsMaterial({ map: softDot(), color: "#ffffff", size: 0.12, transparent: true, depthWrite: false, opacity: 0.9 }));
         content.add(snow);
       }
 
@@ -337,6 +344,18 @@ export default function TreeScene(props: Props) {
         if (d) p.onRemove?.(d.object.userData.decoId);
         return;
       }
+      if (p.tool === "select") {
+        // 소품을 누르면 고르기, 고른 상태에서 바닥을 누르면 그 자리로 옮기기
+        const d = hits.find((x) => x.object.userData.decoId);
+        if (d) return p.onSelect?.(d.object.userData.decoId);
+        const floorHit = hits.find((x) => x.object.userData.floor);
+        if (p.selectedId && floorHit) {
+          const { treeWidth: w, treeHeight: h } = p.tree;
+          const pt = floorHit.point;
+          return p.onMoveSelected?.([+(pt.x / w).toFixed(3), +(0.01 / h).toFixed(3), +(pt.z / w).toFixed(3)]);
+        }
+        return p.onSelect?.(null);
+      }
       // 트리에 다는 장식은 트리(또는 바닥)에, 선물·가구는 바닥에만
       const onTree = (ASSETS[p.tool.type]?.category ?? "ornament") === "ornament";
       const hit = hits.find((x) => x.object.userData.floor || (onTree && x.object.userData.surface));
@@ -350,11 +369,12 @@ export default function TreeScene(props: Props) {
         type: p.tool.type,
         color: p.tool.color,
         scale: p.tool.scale,
+        rotation: p.tool.rotation,
         position: [+(pt.x / w).toFixed(3), +(pt.y / h).toFixed(3), +(pt.z / w).toFixed(3)],
       });
     };
     const setGhost = (p: Props) => {
-      const t = p.mode === "edit" && p.tool && p.tool !== "erase" ? p.tool : null;
+      const t = p.mode === "edit" && p.tool && typeof p.tool === "object" ? p.tool : null;
       const key = t ? `${t.type}|${t.color}|${t.scale}` : "";
       if (key === ghostKey) return;
       ghostKey = key;
@@ -397,7 +417,7 @@ export default function TreeScene(props: Props) {
       }
       // 꾸미기: 놓일 자리에 반투명 미리보기
       setGhost(p);
-      if (!ghost || e.buttons || !p.tool || p.tool === "erase") {
+      if (!ghost || e.buttons || !p.tool || typeof p.tool !== "object") {
         if (ghost) ghost.visible = false;
         return;
       }
@@ -407,7 +427,7 @@ export default function TreeScene(props: Props) {
       if (hit) {
         ghost.position.copy(hit.point);
         if (hit.object.userData.floor) ghost.position.y = 0.01;
-        ghost.rotation.y = Math.atan2(hit.point.x, hit.point.z);
+        ghost.rotation.y = p.tool.rotation; // 고른 방향 그대로 미리보기
       }
     };
     const onLeave = () => {
@@ -449,6 +469,12 @@ export default function TreeScene(props: Props) {
         o.scale.setScalar(THREE.MathUtils.lerp(o.scale.x, target, 0.2));
         o.position.y = THREE.MathUtils.lerp(o.position.y, o.userData.baseY + (on ? 0.12 : 0), 0.2);
       }
+      for (const o of letterObjs) {
+        const halo = o.userData.halo as THREE.Sprite | undefined;
+        if (halo) (halo.material as THREE.SpriteMaterial).opacity = 0.32 + 0.14 * Math.sin(t * 2 + o.userData.phase);
+      }
+      if (selBox) selBox.update();
+      backdropUpdate(t);
       glow.intensity = THREE.MathUtils.lerp(glow.intensity, hovered ? 4 : 0, 0.2);
       if (hovered) {
         glow.position.copy(hovered.position).add(new THREE.Vector3(0, 0.1, 0).addScaledVector(hovered.position.clone().setY(0).normalize(), 0.4));
@@ -468,7 +494,7 @@ export default function TreeScene(props: Props) {
         }
         a.needsUpdate = true;
       }
-      warm.intensity = 7 + Math.sin(t * 7) * 0.6 + Math.sin(t * 13) * 0.4; // 벽난로처럼 일렁임
+      warm.intensity = fireLevel ? fireLevel + Math.sin(t * 7) * 0.6 + Math.sin(t * 13) * 0.4 : 0; // 벽난로처럼 일렁임
       controls.update();
       renderer.render(scene, camera);
     });
@@ -488,7 +514,7 @@ export default function TreeScene(props: Props) {
 
   useEffect(() => {
     api.current?.rebuild();
-  }, [props.tree, props.letters, props.mode]);
+  }, [props.tree, props.letters, props.mode, props.selectedId]);
 
   return <div ref={hostRef} className="scene" />;
 }

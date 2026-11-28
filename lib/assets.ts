@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import manifest from "./asset-manifest.json";
+import { buildPastelTree, DEFAULT_PASTEL } from "./pastelTree";
 
 export type Category = "tree" | "ornament" | "floor" | "room";
 export type ModelInfo = { key: string; name: string; file: string; category: Category };
@@ -24,10 +25,16 @@ export const ORNAMENT_SIZE = 0.42;
 // (나무에 달리는 건 친구들 편지 장식만 보이게!)
 const PLAIN_BASE = MODELS.find((m) => m.key === "christmas_tree_withoutlights");
 export const PLAIN_TREE_KEY = "christmas_tree_plain";
-const PLAIN_SUFFIX = "#plain";
+const PLAIN_SUFFIX = "#plain"; // 별 있는 빈 트리
+const PLAIN_NOSTAR_SUFFIX = "#plain-nostar"; // 별 없는 빈 트리
 
-/** 기본 트리로 고를 수 있는 모델 (빈 트리를 맨 앞에) */
+/** 파스텔 클레이 트리 (파일 없이 코드로 만들어요 → lib/pastelTree.ts) */
+export const PASTEL_TREE_KEY = "pastel_clay";
+const PROC_PASTEL = "proc:pastel";
+
+/** 기본 트리로 고를 수 있는 모델 (파스텔 클레이, 빈 트리를 맨 앞에) */
 export const TREE_MODELS: ModelInfo[] = [
+  { key: PASTEL_TREE_KEY, name: "파스텔 클레이", file: PROC_PASTEL, category: "tree" as const },
   ...(PLAIN_BASE ? [{ key: PLAIN_TREE_KEY, name: "빈 트리 (추천)", file: PLAIN_BASE.file + PLAIN_SUFFIX, category: "tree" as const }] : []),
   ...MODELS.filter((m) => m.category === "tree"),
 ];
@@ -38,11 +45,12 @@ export const TREE_MODELS: ModelInfo[] = [
 //   (0,1) 초록→짙은 청록 = 잎   /   (6,1) 갈색 = 기둥
 // (christmas_tree_withoutLights 를 칸별로 세어 확인: 잎 336, 기둥 124, 나머지 ~6400 은 방울·사탕·끈)
 const TREE_CELLS = new Set(["0,1", "6,1"]);
+const STAR_CELL = "2,2"; // 금색 칸 = 꼭대기 별 (높이 3.57~4.03, 반지름 0.24 이하에만 있음)
 const ATLAS_COLS = 8;
 const ATLAS_ROWS = 4;
 
-/** 잎·기둥 칸이 아닌 면(원래 달려 있던 장식)을 지워요 */
-function stripOrnaments(src: THREE.Object3D): THREE.Object3D {
+/** 잎·기둥(그리고 keepStar 면 별) 칸이 아닌 면(원래 달려 있던 장식)을 지워요 */
+function stripOrnaments(src: THREE.Object3D, keepStar: boolean): THREE.Object3D {
   const out = src.clone(true);
   out.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -59,7 +67,7 @@ function stripOrnaments(src: THREE.Object3D): THREE.Object3D {
       const u = wrap((uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3);
       const v = wrap((uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3);
       const cell = `${Math.min(ATLAS_COLS - 1, Math.floor(u * ATLAS_COLS))},${Math.min(ATLAS_ROWS - 1, Math.floor(v * ATLAS_ROWS))}`;
-      if (TREE_CELLS.has(cell)) keep.push(a, b, c);
+      if (TREE_CELLS.has(cell) || (keepStar && cell === STAR_CELL)) keep.push(a, b, c);
     }
     geo.setIndex(keep);
     mesh.geometry = geo;
@@ -87,13 +95,20 @@ export function loadModels(files: string[]): Promise<void> {
   return Promise.all(
     files.map((f) => {
       if (cache.has(f)) return;
-      if (f.endsWith(PLAIN_SUFFIX)) {
-        // 빈 트리 = 원본 불러온 뒤 장식 걷어내기
-        const base = f.slice(0, -PLAIN_SUFFIX.length);
+      if (f.startsWith("proc:")) {
+        // 코드로 만드는 모델은 불러올 파일이 없어요
+        pending.set(f, Promise.resolve());
+        cache.set(f, buildPastelTree(DEFAULT_PASTEL));
+        return;
+      }
+      const plainSuffix = f.endsWith(PLAIN_SUFFIX) ? PLAIN_SUFFIX : f.endsWith(PLAIN_NOSTAR_SUFFIX) ? PLAIN_NOSTAR_SUFFIX : null;
+      if (plainSuffix) {
+        // 빈 트리 = 원본 불러온 뒤 장식 걷어내기 (별은 남길 수도 있어요)
+        const base = f.slice(0, -plainSuffix.length);
         if (!pending.has(f))
           pending.set(f, loadModels([base]).then(() => {
             const src = cache.get(base);
-            if (src) cache.set(f, stripOrnaments(src));
+            if (src) cache.set(f, stripOrnaments(src, plainSuffix === PLAIN_SUFFIX));
           }));
         return pending.get(f);
       }
@@ -239,4 +254,13 @@ export function createAsset(type: string, color: string): THREE.Object3D | null 
 }
 
 export const fileOf = (type: string) => ASSETS[type]?.file;
-export const treeFileOf = (key: string) => TREE_MODELS.find((m) => m.key === key)?.file;
+/** 트리 모델 파일. 빈 트리는 "꼭대기 별" 설정에 따라 별을 남기거나 지워요 */
+export const treeFileOf = (key: string, showStar = true) => {
+  const file = TREE_MODELS.find((m) => m.key === key)?.file;
+  if (file && key === PLAIN_TREE_KEY && !showStar) return file.slice(0, -PLAIN_SUFFIX.length) + PLAIN_NOSTAR_SUFFIX;
+  return file;
+};
+/** KayKit 트리·파스텔 트리는 자기 별이 있어요. 따로 별을 얹는 건 기본 도형 트리만 */
+export const usesOwnStar = (key: string) => key === PASTEL_TREE_KEY || (HAS_KAYKIT && TREE_MODELS.some((m) => m.key === key));
+/** "꼭대기 별" 켜고 끄기가 되는 트리 */
+export const canToggleStar = (key: string) => key === PASTEL_TREE_KEY || key === PLAIN_TREE_KEY || !usesOwnStar(key);
