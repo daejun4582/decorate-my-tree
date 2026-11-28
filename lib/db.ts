@@ -27,6 +27,9 @@ let schemaReady: Promise<void> | null = null;
 async function db() {
   sqlFn ??= neon(DB_URL!);
   schemaReady ??= (async () => {
+    // 테이블이 이미 다 있으면 쿼리 1번으로 끝 (서버가 새로 켜질 때마다 4번씩 하지 않게)
+    const [r] = (await sqlFn!`SELECT to_regclass('public.letters') IS NOT NULL AS ok`) as { ok: boolean }[];
+    if (r?.ok) return;
     const statements = SCHEMA
       .split("\n")
       .filter((l) => !l.trim().startsWith("--"))

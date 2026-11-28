@@ -84,6 +84,8 @@ export type AssetDef = {
 };
 
 // ── glb/gltf 불러오기 (한 번 불러온 건 저장해두고 복사해서 씀) ─────
+// KayKit 모델 98개는 텍스처 하나를 같이 써요. 브라우저 안에서 한 번만 받도록 캐시를 켜요.
+THREE.Cache.enabled = true;
 const loader = new GLTFLoader();
 const cache = new Map<string, THREE.Object3D>();
 const pending = new Map<string, Promise<void>>();
