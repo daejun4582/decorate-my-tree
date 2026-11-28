@@ -4,7 +4,7 @@
 // 없으면(로컬 개발) lib/store.ts 를 통해 프로젝트의 .data/ 폴더에 JSON으로 저장해요.
 // ─────────────────────────────────────────────────────────────
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
-import { MIGRATIONS, SCHEMA } from "./schema";
+import { MIGRATIONS, SCHEMA, SCHEMA_MARKER } from "./schema";
 import { readAll, readJSON, writeJSON } from "./store";
 import type { Letter, TreeConfig } from "./types";
 
@@ -28,17 +28,9 @@ async function db() {
   sqlFn ??= neon(DB_URL!);
   schemaReady ??= (async () => {
     // 테이블이 이미 다 있으면 쿼리 1번으로 끝 (서버가 새로 켜질 때마다 4번씩 하지 않게)
-    const [r] = (await sqlFn!`
-      SELECT to_regclass('public.letters') IS NOT NULL AS ok,
-             EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'letters' AND column_name = 'size') AS has_size`) as {
-      ok: boolean;
-      has_size: boolean;
-    }[];
-    if (r?.ok && r.has_size) return;
-    if (r?.ok) {
-      for (const m of MIGRATIONS) await sqlFn!.query(m);
-      return;
-    }
+    const [r] = (await sqlFn!`SELECT to_regclass(${SCHEMA_MARKER}) IS NOT NULL AS ok`) as { ok: boolean }[];
+    if (r?.ok) return;
+    // 새 DB 이거나 새 표·칼럼이 생겼으면: 스키마(IF NOT EXISTS) + 마이그레이션 전부 실행
     const statements = SCHEMA
       .split("\n")
       .filter((l) => !l.trim().startsWith("--"))
@@ -47,6 +39,7 @@ async function db() {
       .map((s) => s.trim())
       .filter(Boolean);
     for (const s of statements) await sqlFn!.query(s);
+    for (const m of MIGRATIONS) await sqlFn!.query(m);
   })().catch((e) => {
     schemaReady = null; // 실패하면 다음 요청 때 다시 시도
     throw e;
@@ -150,11 +143,64 @@ export async function listLetters(owner: string): Promise<Letter[]> {
   return rows.map(toLetter);
 }
 
-export async function addLetter(owner: string, l: Letter): Promise<void> {
-  if (!usingPostgres) return writeJSON(`letters/${owner}/${l.id}.json`, l);
+export async function addLetter(owner: string, l: Letter, fromUser?: string | null): Promise<void> {
+  if (!usingPostgres) return writeJSON(`letters/${owner}/${l.id}.json`, { ...l, fromUser: fromUser ?? undefined });
   const sql = await db();
   await sql`
-    INSERT INTO letters (id, owner, from_name, memo, paper, ornament, size, created_at)
-    VALUES (${l.id}, ${owner}, ${l.from}, ${l.memo}, ${l.paper}, ${l.ornament}, ${l.size ?? 1}, ${l.createdAt})
+    INSERT INTO letters (id, owner, from_name, memo, paper, ornament, size, from_user, created_at)
+    VALUES (${l.id}, ${owner}, ${l.from}, ${l.memo}, ${l.paper}, ${l.ornament}, ${l.size ?? 1}, ${fromUser ?? null}, ${l.createdAt})
     ON CONFLICT (id) DO NOTHING`;
+}
+
+// ── 친구 목록 (나만 볼 수 있어요) ─────────────────────────────
+export type Friend = { username: string; nickname: string; saved: boolean; wrote: boolean; hasTree: boolean };
+type FriendRec = { friend: string; saved: boolean; wrote: boolean; createdAt: string };
+
+/** 친구 추가 / 편지 써 준 기록. saved·wrote 는 한 번 true 가 되면 유지돼요 */
+export async function markFriend(owner: string, friend: string, flag: "saved" | "wrote"): Promise<void> {
+  if (owner === friend) return;
+  if (!usingPostgres) {
+    const list = (await readJSON<FriendRec[]>(`friends/${owner}.json`)) ?? [];
+    const f = list.find((x) => x.friend === friend);
+    if (f) f[flag] = true;
+    else list.push({ friend, saved: flag === "saved", wrote: flag === "wrote", createdAt: new Date().toISOString() });
+    return writeJSON(`friends/${owner}.json`, list);
+  }
+  const sql = await db();
+  const saved = flag === "saved", wrote = flag === "wrote";
+  await sql`
+    INSERT INTO friends (owner, friend, saved, wrote) VALUES (${owner}, ${friend}, ${saved}, ${wrote})
+    ON CONFLICT (owner, friend) DO UPDATE SET saved = friends.saved OR EXCLUDED.saved, wrote = friends.wrote OR EXCLUDED.wrote`;
+}
+
+/** ⭐ 친구 빼기 (편지 써 준 기록은 남아요) */
+export async function unsaveFriend(owner: string, friend: string): Promise<void> {
+  if (!usingPostgres) {
+    const list = (await readJSON<FriendRec[]>(`friends/${owner}.json`)) ?? [];
+    const f = list.find((x) => x.friend === friend);
+    if (f) f.saved = false;
+    return writeJSON(`friends/${owner}.json`, list.filter((x) => x.saved || x.wrote));
+  }
+  const sql = await db();
+  await sql`UPDATE friends SET saved = false WHERE owner = ${owner} AND friend = ${friend}`;
+  await sql`DELETE FROM friends WHERE owner = ${owner} AND friend = ${friend} AND NOT saved AND NOT wrote`;
+}
+
+export async function listFriends(owner: string): Promise<Friend[]> {
+  if (!usingPostgres) {
+    const list = (await readJSON<FriendRec[]>(`friends/${owner}.json`)) ?? [];
+    const out: Friend[] = [];
+    for (const f of list) {
+      const u = await readJSON<User>(`users/${f.friend}.json`);
+      if (u) out.push({ username: u.username, nickname: u.nickname, saved: f.saved, wrote: f.wrote, hasTree: u.hasTree });
+    }
+    return out.sort((a, b) => Number(b.saved) - Number(a.saved) || a.nickname.localeCompare(b.nickname, "ko"));
+  }
+  const sql = await db();
+  const rows = (await sql`
+    SELECT u.username, u.nickname, u.has_tree, f.saved, f.wrote
+    FROM friends f JOIN users u ON u.username = f.friend
+    WHERE f.owner = ${owner}
+    ORDER BY f.saved DESC, u.nickname`) as { username: string; nickname: string; has_tree: boolean; saved: boolean; wrote: boolean }[];
+  return rows.map((r) => ({ username: r.username, nickname: r.nickname, saved: r.saved, wrote: r.wrote, hasTree: r.has_tree }));
 }

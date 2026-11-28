@@ -30,7 +30,8 @@ export default function Home() {
 
   return (
     <main className="hero">
-      <div className="kicker">✨ 우리 반 크리스마스 롤링페이퍼 ✨</div>
+      <img src="/logo.svg" alt="" width={88} height={88} className="hero-logo" />
+      <div className="kicker">✨ 크리스마스 롤링페이퍼 ✨</div>
       <h1>내 트리를<br /><em>꾸며조!</em></h1>
       <p>나만의 3D 트리를 꾸미고 링크를 친구에게 보내면, 친구들이 트리에 편지를 달아줘요.</p>
 

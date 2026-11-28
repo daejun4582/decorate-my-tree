@@ -7,6 +7,7 @@ import TreeScene from "@/components/TreeScene";
 import ModelThumb from "@/components/ModelThumb";
 import { LETTER_ORNAMENTS } from "@/lib/ornaments";
 import { LETTER_SIZES } from "@/lib/types";
+import { pushRecent } from "@/lib/recent";
 import { PAPERS, getPaper } from "@/lib/papers";
 import type { PublicLetter, TreeConfig } from "@/lib/types";
 
@@ -31,12 +32,36 @@ export default function TreePage() {
   const [inbox, setInbox] = useState(false);
   const [toast, setToast] = useState("");
 
+  const [friend, setFriend] = useState<{ loggedIn: boolean; saved: boolean }>({ loggedIn: false, saved: false });
+
+  // 로그인했으면 이 트리가 내 친구인지 확인
+  const loadFriend = useCallback(async () => {
+    const res = await fetch("/api/friends", { cache: "no-store" });
+    if (!res.ok) return setFriend({ loggedIn: false, saved: false });
+    const { friends } = await res.json();
+    setFriend({ loggedIn: true, saved: friends.some((f: { username: string; saved: boolean }) => f.username === username && f.saved) });
+  }, [username]);
+  useEffect(() => void loadFriend(), [loadFriend]);
+
   const load = useCallback(async () => {
     const res = await fetch(`/api/tree/${username}`);
     if (!res.ok) return setNotFound(true);
     setData(await res.json());
   }, [username]);
   useEffect(() => void load(), [load]);
+  useEffect(() => {
+    if (data && !data.isOwner) pushRecent({ username: data.owner.username, nickname: data.owner.nickname });
+  }, [data]);
+
+  async function toggleFriend() {
+    if (!friend.loggedIn) return flash("로그인하면 친구를 저장할 수 있어요 🙂");
+    const res = friend.saved
+      ? await fetch(`/api/friends?username=${encodeURIComponent(username)}`, { method: "DELETE" })
+      : await fetch("/api/friends", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username }) });
+    if (!res.ok) return flash((await res.json().catch(() => ({}))).error ?? "다시 시도해주세요.");
+    setFriend({ loggedIn: true, saved: !friend.saved });
+    flash(friend.saved ? "친구 목록에서 뺐어요" : "⭐ 친구 목록에 추가했어요!");
+  }
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -97,6 +122,9 @@ export default function TreePage() {
             </>
           ) : (
             <>
+              <button className="btn small ghost" onClick={toggleFriend} aria-pressed={friend.saved}>
+                {friend.saved ? "★ 내 친구" : "⭐ 친구 추가"}
+              </button>
               <Link className="btn small ghost" href="/friends">🔍 친구 찾기</Link>
               <Link className="btn small ghost" href="/">🎄 나도 만들기</Link>
             </>

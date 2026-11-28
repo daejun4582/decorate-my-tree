@@ -208,3 +208,20 @@ button, input, textarea, select { font: inherit; }
 .stage.on-light .topbar .meta { color: #5b4f70; }
 .stage.on-light .topbar .btn.ghost { background: rgba(255,255,255,.7); color: #3a2f52; }
 .stage.on-light .bottombar .hint { background: rgba(255,255,255,.75); color: #3a2f52; }
+
+/* 친구 목록 섹션 */
+.friend-sec { margin-bottom: 22px; }
+.friend-sec h2, .friends .search-title { font-size: 19px; margin: 0 0 10px; }
+.friend-sec h2 small { font-family: var(--font-body); font-size: 14px; color: var(--muted); margin-left: 4px; }
+.friends .search-title { margin-top: 8px; }
+.note-box { background: rgba(255,255,255,.08); border-radius: 12px; padding: 10px 14px; color: #e6d9e6; margin: 0 0 18px; font-size: 14px; }
+
+/* 파스텔 색 고르기: 작은 트리 모양 견본 */
+.pal-group { margin-bottom: 8px; }
+.pal-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.pal-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pal { border: 2px solid #eadfcf; background: #fff; border-radius: 12px; padding: 6px 2px 4px; cursor: pointer; font-size: 12px; color: var(--ink); display: grid; justify-items: center; gap: 3px; word-break: keep-all; }
+.pal.on { border-color: var(--red); background: #fff0ef; }
+.pal-tree { display: grid; justify-items: center; gap: 1px; }
+.pal-tree i { display: block; height: 7px; border-radius: 6px; }
+.hero-logo { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }

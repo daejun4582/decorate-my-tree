@@ -168,18 +168,26 @@ export default function EditPage() {
         <section>
           <h3>🎨 트리 모양</h3>
           {isPastel ? (
-            <div className="tool-row" style={{ marginTop: 0 }}>
-              {Object.entries(PASTEL_PALETTES).map(([key, p]) => (
-                <button
-                  key={key}
-                  className={`btn small ${tree.pastelPalette === key ? "" : "ghost"}`}
-                  style={tree.pastelPalette === key ? {} : { color: "var(--ink)", background: "#f3e9da" }}
-                  onClick={() => update({ pastelPalette: key })}
-                >
-                  <span className="pal-dots">{p.layers.map((c) => <i key={c} style={{ background: c }} />)}</span>{p.name}
-                </button>
+            <>
+              {(["mix", "solid"] as const).map((group) => (
+                <div key={group} className="pal-group">
+                  <span className="pal-label">{group === "mix" ? "섞인 색" : "한 가지 색"}</span>
+                  <div className="pal-grid">
+                    {Object.entries(PASTEL_PALETTES).filter(([, p]) => p.group === group).map(([key, p]) => (
+                      <button
+                        key={key}
+                        className={`pal ${tree.pastelPalette === key ? "on" : ""}`}
+                        onClick={() => update({ pastelPalette: key })}
+                        title={p.name}
+                      >
+                        <span className="pal-tree">{[...p.layers].reverse().map((c, i) => <i key={i} style={{ background: c, width: 14 + i * 7 }} />)}</span>
+                        {p.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
-            </div>
+            </>
           ) : (
             <div className="row">트리 색 (흰색 = 원래 색) <input type="color" value={tree.treeColor} onChange={(e) => update({ treeColor: e.target.value })} /></div>
           )}

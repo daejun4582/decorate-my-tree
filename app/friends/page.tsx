@@ -1,7 +1,24 @@
 "use client";
-// 친구 트리 찾기 — 친구 아이디를 정확히 입력하고 엔터를 치면 그 친구만 나와요
+// 친구 트리 찾기
+// - 위: ⭐ 내 친구 / 💌 편지를 써 준 트리 (로그인) + 🕘 최근에 본 트리 (이 브라우저)
+// - 아래: 친구 아이디를 정확히 입력하고 엔터 → 그 친구만 나와요 (전체 목록은 없어요)
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { readRecent, type RecentTree } from "@/lib/recent";
+
+type Friend = { username: string; nickname: string; saved: boolean; wrote: boolean; hasTree: boolean };
+
+function TreeRow({ u, badge }: { u: { username: string; nickname: string }; badge?: string }) {
+  return (
+    <li>
+      <Link href={`/tree/${u.username}`}>
+        <span className="tree-ico">🎄</span>
+        <span><b>{u.nickname}</b><small>@{u.username}{badge ? ` · ${badge}` : ""}</small></span>
+        <span className="go">보러 가기 →</span>
+      </Link>
+    </li>
+  );
+}
 
 type U = { username: string; nickname: string };
 type State =
@@ -17,6 +34,24 @@ const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 export default function FriendsPage() {
   const [q, setQ] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
+  const [friends, setFriends] = useState<Friend[] | null>(null); // null = 로그인 안 함 / 불러오는 중
+  const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
+  const [recent, setRecent] = useState<RecentTree[]>([]);
+
+  useEffect(() => {
+    setRecent(readRecent());
+    fetch("/api/friends", { cache: "no-store" })
+      .then(async (r) => {
+        setLoggedIn(r.ok);
+        if (r.ok) setFriends((await r.json()).friends);
+      })
+      .catch(() => setLoggedIn(false));
+  }, []);
+
+  const saved = (friends ?? []).filter((f) => f.saved);
+  const wrote = (friends ?? []).filter((f) => !f.saved && f.wrote);
+  const known = new Set((friends ?? []).map((f) => f.username));
+  const recentOnly = recent.filter((r) => !known.has(r.username));
 
   async function search(e: React.FormEvent) {
     e.preventDefault();
@@ -43,7 +78,34 @@ export default function FriendsPage() {
     <main className="friends">
       <Link href="/" className="back">← 처음으로</Link>
       <h1>🔍 친구 트리 찾기</h1>
-      <p className="sub">친구 아이디를 끝까지 정확히 쓰고 엔터를 누르면 트리에 편지를 달 수 있어요 💌</p>
+      <p className="sub">친구 트리에 들어가서 ⭐ 를 누르면 여기에 저장돼요. 편지를 써 준 트리도 자동으로 모여요 💌</p>
+
+      {saved.length > 0 && (
+        <section className="friend-sec">
+          <h2>⭐ 내 친구 <small>{saved.length}</small></h2>
+          <ul className="friend-list">{saved.map((f) => <TreeRow key={f.username} u={f} badge={f.wrote ? "편지 씀" : undefined} />)}</ul>
+        </section>
+      )}
+      {wrote.length > 0 && (
+        <section className="friend-sec">
+          <h2>💌 편지를 써 준 트리 <small>{wrote.length}</small></h2>
+          <ul className="friend-list">{wrote.map((f) => <TreeRow key={f.username} u={f} />)}</ul>
+        </section>
+      )}
+      {recentOnly.length > 0 && (
+        <section className="friend-sec">
+          <h2>🕘 최근에 본 트리 <small>{recentOnly.length}</small></h2>
+          <ul className="friend-list">{recentOnly.slice(0, 8).map((r) => <TreeRow key={r.username} u={r} />)}</ul>
+        </section>
+      )}
+      {loggedIn === false && (
+        <p className="note-box">🙂 <Link href="/login">로그인</Link>하면 친구를 저장하고, 편지를 써 준 트리가 자동으로 모여요.</p>
+      )}
+      {loggedIn && !saved.length && !wrote.length && !recentOnly.length && (
+        <p className="note-box">아직 저장한 친구가 없어요. 아래에서 친구 아이디로 찾아보세요!</p>
+      )}
+
+      <h2 className="search-title">🔎 아이디로 찾기</h2>
       <form className="search-form" onSubmit={search}>
         <input
           className="input search"
@@ -57,7 +119,6 @@ export default function FriendsPage() {
           spellCheck={false}
           enterKeyHint="search"
           aria-label="친구 아이디"
-          autoFocus
         />
         <button className="btn" type="submit" disabled={state.kind === "loading"}>찾기</button>
       </form>
@@ -71,7 +132,7 @@ export default function FriendsPage() {
               <Link href={`/tree/${state.user.username}`}>
                 <span className="tree-ico">🎄</span>
                 <span><b>{state.user.nickname}</b><small>@{state.user.username}</small></span>
-                <span className="go">편지 달기 →</span>
+                <span className="go">보러 가기 →</span>
               </Link>
             </li>
           </ul>

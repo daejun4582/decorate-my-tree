@@ -6,12 +6,39 @@
 import * as THREE from "three";
 import { ParametricGeometry } from "three/examples/jsm/geometries/ParametricGeometry.js";
 
-export type PastelPalette = { name: string; emoji: string; layers: string[]; garland: string; star: string; trunk: string };
+export type PastelPalette = {
+  name: string;
+  group: "mix" | "solid"; // 섞인 색 / 한 가지 색
+  layers: string[]; // 아래 층부터 4개
+  garland: string;
+  star: string;
+  trunk: string;
+};
 
+/** 한 가지 색 트리: 같은 색인데 위로 갈수록 아주 살짝 밝게 (층이 구분되게) */
+function solid(name: string, base: string, garland = "#fff1d6", trunk = "#e3b3a5"): PastelPalette {
+  const c = new THREE.Color(base);
+  const layers = [-0.045, -0.015, 0.015, 0.04].map((dl) => "#" + c.clone().offsetHSL(0, 0, dl).getHexString());
+  return { name, group: "solid", layers, garland, star: "#f7da7a", trunk };
+}
+
+// 학생들이 AI와 색을 추가해 보기 좋은 곳! (키는 영어 소문자만)
 export const PASTEL_PALETTES: Record<string, PastelPalette> = {
-  lavender: { name: "라벤더", emoji: "💜", layers: ["#a5b5f0", "#a8dccf", "#d9c8f3", "#ead7f7"], garland: "#f6dfb4", star: "#f7da7a", trunk: "#e8b9c9" },
-  mint: { name: "민트", emoji: "🌿", layers: ["#6fbfae", "#8fd3c1", "#b6e6d6", "#d6f3ea"], garland: "#fbe6c2", star: "#f7da7a", trunk: "#d9b7a6" },
-  strawberry: { name: "딸기우유", emoji: "🍓", layers: ["#e99bb8", "#f7b0c8", "#ffcadb", "#ffe1ea"], garland: "#fff1d6", star: "#f7da7a", trunk: "#e3b3a5" },
+  // 섞인 색
+  lavender: { name: "라벤더 믹스", group: "mix", layers: ["#a5b5f0", "#a8dccf", "#d9c8f3", "#ead7f7"], garland: "#f6dfb4", star: "#f7da7a", trunk: "#e8b9c9" },
+  macaron: { name: "마카롱", group: "mix", layers: ["#f7b6c8", "#fbe3a1", "#b8e6d3", "#cfc4f4"], garland: "#ffffff", star: "#f7da7a", trunk: "#e6b8a8" },
+  cottoncandy: { name: "솜사탕", group: "mix", layers: ["#a9cdf5", "#c7c3f3", "#f3c2dc", "#ffdce9"], garland: "#fff4e0", star: "#f7da7a", trunk: "#e8b9c9" },
+  mint: { name: "민트 그라데이션", group: "mix", layers: ["#6fbfae", "#8fd3c1", "#b6e6d6", "#d6f3ea"], garland: "#fbe6c2", star: "#f7da7a", trunk: "#d9b7a6" },
+  strawberry: { name: "딸기 그라데이션", group: "mix", layers: ["#e99bb8", "#f7b0c8", "#ffcadb", "#ffe1ea"], garland: "#fff1d6", star: "#f7da7a", trunk: "#e3b3a5" },
+  // 한 가지 색
+  mintsolid: solid("민트", "#9edbc8"),
+  strawberrymilk: solid("딸기우유", "#f9c3d5"),
+  lavendersolid: solid("라벤더", "#cdbdf2"),
+  sky: solid("하늘", "#aed3f5"),
+  lemon: solid("레몬", "#f9e59a", "#ffffff"),
+  peach: solid("복숭아", "#fbc8a8"),
+  snow: solid("눈사람", "#f4f2fb", "#f9b7cc", "#d9b9c4"),
+  matcha: solid("말차", "#b9d99c"),
 };
 export const DEFAULT_PASTEL = "lavender";
 

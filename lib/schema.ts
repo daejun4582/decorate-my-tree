@@ -25,13 +25,27 @@ CREATE TABLE IF NOT EXISTS letters (
   paper      text NOT NULL,
   ornament   text NOT NULL,
   size       real NOT NULL DEFAULT 1,  -- 편지 장식 크기
+  from_user  text,                     -- 로그인한 친구가 썼으면 그 아이디
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS letters_owner_idx ON letters (owner, created_at);
+
+-- 내 친구 목록 (나만 볼 수 있어요)
+CREATE TABLE IF NOT EXISTS friends (
+  owner      text NOT NULL REFERENCES users(username) ON DELETE CASCADE,  -- 목록 주인 (나)
+  friend     text NOT NULL REFERENCES users(username) ON DELETE CASCADE,  -- 친구
+  saved      boolean NOT NULL DEFAULT false,  -- ⭐ 친구 추가로 저장했는지
+  wrote      boolean NOT NULL DEFAULT false,  -- 내가 편지를 써 준 적이 있는지
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (owner, friend)
+);
 `;
 
 /** 이미 만들어진 DB에 나중에 추가한 칼럼들 (여러 번 실행해도 안전) */
 export const MIGRATIONS = [
   "ALTER TABLE letters ADD COLUMN IF NOT EXISTS size real NOT NULL DEFAULT 1",
+  "ALTER TABLE letters ADD COLUMN IF NOT EXISTS from_user text",
 ];
+/** 이 테이블이 있으면 스키마·마이그레이션이 다 끝난 거예요 (새 표를 추가하면 여기를 바꿔요) */
+export const SCHEMA_MARKER = "public.friends";
