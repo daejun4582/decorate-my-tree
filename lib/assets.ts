@@ -32,41 +32,34 @@ export const TREE_MODELS: ModelInfo[] = [
   ...MODELS.filter((m) => m.category === "tree"),
 ];
 
-/** 텍스처 색을 보고 잎(초록)·기둥(갈색)이 아닌 면을 지워요 */
+// KayKit 텍스처(holiday_bits_texture.png)는 8열 × 4행 칸으로 된 그라데이션 팔레트예요.
+// 각 칸은 위→아래로 진해지고, 모델은 그 그라데이션으로 둥근 음영을 표현해요.
+// 그래서 픽셀 "색"이 아니라 "칸 번호"로 잎/기둥을 골라야 둥근 아랫면(짙은 쪽)까지 남아요.
+//   (0,1) 초록→짙은 청록 = 잎   /   (6,1) 갈색 = 기둥
+// (christmas_tree_withoutLights 를 칸별로 세어 확인: 잎 336, 기둥 124, 나머지 ~6400 은 방울·사탕·끈)
+const TREE_CELLS = new Set(["0,1", "6,1"]);
+const ATLAS_COLS = 8;
+const ATLAS_ROWS = 4;
+
+/** 잎·기둥 칸이 아닌 면(원래 달려 있던 장식)을 지워요 */
 function stripOrnaments(src: THREE.Object3D): THREE.Object3D {
   const out = src.clone(true);
   out.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
-    const mat = mesh.material as THREE.MeshStandardMaterial;
-    const img = mat.map?.image as CanvasImageSource & { width: number; height: number };
-    if (!img) return;
-    const cv = document.createElement("canvas");
-    cv.width = img.width;
-    cv.height = img.height;
-    const ctx = cv.getContext("2d", { willReadFrequently: true })!;
-    ctx.drawImage(img, 0, 0);
-    const px = ctx.getImageData(0, 0, cv.width, cv.height).data;
-    const flipY = mat.map!.flipY;
     const geo = mesh.geometry.clone();
-    const uv = geo.attributes.uv as THREE.BufferAttribute;
+    const uv = geo.attributes.uv as THREE.BufferAttribute | undefined;
+    if (!uv) return;
     const index = geo.index ? Array.from(geo.index.array) : [...Array(geo.attributes.position.count).keys()];
+    const wrap = (x: number) => ((x % 1) + 1) % 1;
     const keep: number[] = [];
-    const isTree = (u: number, v: number) => {
-      const x = Math.min(cv.width - 1, Math.max(0, Math.floor(((u % 1) + 1) % 1 * cv.width)));
-      const yy = ((v % 1) + 1) % 1;
-      const y = Math.min(cv.height - 1, Math.max(0, Math.floor((flipY ? 1 - yy : yy) * cv.height)));
-      const i = (y * cv.width + x) * 4;
-      const r = px[i], g = px[i + 1], b = px[i + 2];
-      const green = g > r + 10 && g > b + 5; // 잎
-      const brown = r > g && g > b && r < 170 && r - b > 25 && r - b < 110; // 기둥
-      return green || brown;
-    };
     for (let t = 0; t < index.length; t += 3) {
-      const [a, b2, c] = [index[t], index[t + 1], index[t + 2]];
-      const u = (uv.getX(a) + uv.getX(b2) + uv.getX(c)) / 3;
-      const v = (uv.getY(a) + uv.getY(b2) + uv.getY(c)) / 3;
-      if (isTree(u, v)) keep.push(a, b2, c);
+      const [a, b, c] = [index[t], index[t + 1], index[t + 2]];
+      // glTF 의 uv 는 v=0 이 텍스처 위쪽이에요 (GLTFLoader 는 flipY=false)
+      const u = wrap((uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3);
+      const v = wrap((uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3);
+      const cell = `${Math.min(ATLAS_COLS - 1, Math.floor(u * ATLAS_COLS))},${Math.min(ATLAS_ROWS - 1, Math.floor(v * ATLAS_ROWS))}`;
+      if (TREE_CELLS.has(cell)) keep.push(a, b, c);
     }
     geo.setIndex(keep);
     mesh.geometry = geo;

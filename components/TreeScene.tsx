@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
   ASSETS, HAS_KAYKIT, KAY_SCALE, ORNAMENT_SIZE, buildStar, cloneModel, createAsset, fileOf, isLoaded, loadModels, treeFileOf, wasTried,
 } from "@/lib/assets";
@@ -114,11 +115,14 @@ export default function TreeScene(props: Props) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // KayKit 홍보 이미지처럼 부드럽게: 톤 매핑 + 방 안 환경광(사방에서 은은한 빛)
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1.05;
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    camera.position.set(0, 3.2, 8.5);
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    camera.position.set(0, 3.0, 7.6);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 1.9, 0);
@@ -131,8 +135,12 @@ export default function TreeScene(props: Props) {
     controls.minAzimuthAngle = -1.1;
     controls.maxAzimuthAngle = 1.1;
 
-    scene.add(new THREE.HemisphereLight("#fff4e0", "#3a2a30", 1.4));
-    const sun = new THREE.DirectionalLight("#ffffff", 1.6);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envMap;
+    scene.environmentIntensity = 0.55;
+    scene.add(new THREE.HemisphereLight("#fff4e0", "#3a2a30", 0.8));
+    const sun = new THREE.DirectionalLight("#fff6ea", 1.3);
     sun.position.set(3, 8, 5);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -420,7 +428,7 @@ export default function TreeScene(props: Props) {
     const ro = new ResizeObserver(resize);
     ro.observe(host);
     resize();
-    if (host.clientWidth < 600) camera.position.set(0, 3.6, 11.5); // 폰에서는 조금 멀리
+    if (host.clientWidth < 600) camera.position.set(0, 3.4, 10.5); // 폰에서는 조금 멀리
 
     renderer.setAnimationLoop(() => {
       const t = clock.getElapsedTime();
@@ -469,6 +477,8 @@ export default function TreeScene(props: Props) {
       renderer.setAnimationLoop(null);
       ro.disconnect();
       controls.dispose();
+      envMap.dispose();
+      pmrem.dispose();
       renderer.dispose();
       host.removeChild(renderer.domElement);
       api.current = null;
