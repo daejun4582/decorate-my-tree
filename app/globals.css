@@ -177,7 +177,9 @@ button, input, textarea, select { font: inherit; }
 .friends .back { color: var(--muted); text-decoration: none; font-size: 14px; }
 .friends h1 { font-size: 34px; margin: 14px 0 6px; }
 .friends .sub { color: #d9cbd9; margin: 0 0 16px; }
-.friends .search { margin-bottom: 16px; font-size: 17px; }
+.friends .search-form { display: flex; gap: 8px; align-items: stretch; margin-bottom: 16px; }
+.friends .search { flex: 1; min-width: 0; margin: 0; font-size: 17px; }
+.friends .search-form .btn { width: auto; margin: 0; white-space: nowrap; }
 .friend-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .friend-list a { display: flex; align-items: center; gap: 12px; background: var(--card); color: var(--ink); border-radius: 14px; padding: 12px 14px; text-decoration: none; transition: transform .1s; }
 .friend-list a:hover { transform: translateY(-2px); }
