@@ -1,0 +1,269 @@
+"use client";
+// 트리 보기 + 편지 달기 화면 ("내 트리를 꾸며조!" 링크를 누르면 열리는 곳)
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import TreeScene from "@/components/TreeScene";
+import ModelThumb from "@/components/ModelThumb";
+import { LETTER_ORNAMENTS } from "@/lib/ornaments";
+import { PAPERS, getPaper } from "@/lib/papers";
+import type { PublicLetter, TreeConfig } from "@/lib/types";
+
+type Data = {
+  owner: { username: string; nickname: string; hasTree: boolean };
+  isOwner: boolean;
+  canRead: boolean;
+  openDate: string;
+  tree: TreeConfig;
+  letters: PublicLetter[];
+};
+
+const dDay = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000));
+
+export default function TreePage() {
+  const { username } = useParams<{ username: string }>();
+  const router = useRouter();
+  const [data, setData] = useState<Data | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [reading, setReading] = useState<PublicLetter | null>(null);
+  const [inbox, setInbox] = useState(false);
+  const [toast, setToast] = useState("");
+
+  const load = useCallback(async () => {
+    const res = await fetch(`/api/tree/${username}`);
+    if (!res.ok) return setNotFound(true);
+    setData(await res.json());
+  }, [username]);
+  useEffect(() => void load(), [load]);
+
+  const flash = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2200);
+  };
+
+  async function share() {
+    const url = location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "내 트리를 꾸며조! 🎄", text: `${data!.owner.nickname}의 트리에 편지를 달아줘!`, url });
+        return;
+      } catch { /* 취소하면 복사로 */ }
+    }
+    await navigator.clipboard.writeText(url);
+    flash("🔗 링크를 복사했어요! 친구에게 보내보세요");
+  }
+
+  async function logout() {
+    await fetch("/api/logout", { method: "POST" });
+    router.push("/");
+  }
+
+  if (notFound)
+    return (
+      <main className="center" style={{ textAlign: "center" }}>
+        <div>
+          <h1 style={{ fontSize: 32, marginBottom: 12 }}>🎄 없는 트리예요</h1>
+          <Link className="btn" href="/">처음으로</Link>
+        </div>
+      </main>
+    );
+  if (!data) return <main className="center">트리 불러오는 중... 🎄</main>;
+
+  const { owner, isOwner, canRead, tree, letters } = data;
+  const showCount = isOwner || !tree.hideCount;
+  const dd = dDay(data.openDate);
+
+  return (
+    <main className="stage">
+      <TreeScene tree={tree} letters={letters} mode="view" onLetterClick={setReading} />
+
+      <header className="topbar">
+        <div>
+          <h1>{tree.title}</h1>
+          <div className="meta">
+            {showCount ? <>💌 편지 <b>{letters.length}</b>통이 달렸어요</> : <>💌 {owner.nickname}에게 편지를 달아주세요</>}
+            {!canRead && <> · 🎄 D-{dd}</>}
+          </div>
+        </div>
+        <div className="actions">
+          {isOwner ? (
+            <>
+              <Link className="btn small ghost" href="/edit">🎨 꾸미기</Link>
+              <Link className="btn small ghost" href="/friends">🔍 친구 찾기</Link>
+              <button className="btn small ghost" onClick={() => setInbox(true)}>📬 편지함</button>
+              <button className="btn small ghost" onClick={logout}>로그아웃</button>
+            </>
+          ) : (
+            <>
+              <Link className="btn small ghost" href="/friends">🔍 친구 찾기</Link>
+              <Link className="btn small ghost" href="/">🎄 나도 만들기</Link>
+            </>
+          )}
+        </div>
+      </header>
+
+      <footer className="bottombar">
+        <div className="hint">
+          {isOwner
+            ? canRead ? "🎅 메리 크리스마스! 편지를 눌러 읽어보세요" : `편지는 크리스마스(D-${dd})에 열어볼 수 있어요`
+            : "장식에 마우스를 올려보세요 · 드래그해서 돌려보기"}
+        </div>
+        {isOwner ? (
+          <button className="btn" onClick={share}>🔗 내 트리를 꾸며조! 링크 보내기</button>
+        ) : (
+          <button className="btn" onClick={() => setWriting(true)}>💌 편지 달기</button>
+        )}
+      </footer>
+
+      {writing && (
+        <WriteLetter
+          to={owner.nickname}
+          username={owner.username}
+          onClose={() => setWriting(false)}
+          onDone={async () => {
+            setWriting(false);
+            flash("💌 편지를 달았어요!");
+            await load();
+          }}
+        />
+      )}
+
+      {reading && <ReadLetter letter={reading} isOwner={isOwner} canRead={canRead} to={owner.nickname} dd={dd} onClose={() => setReading(null)} />}
+
+      {inbox && (
+        <div className="modal-bg" onClick={() => setInbox(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <button className="close" onClick={() => setInbox(false)} aria-label="닫기">×</button>
+            <h2>📬 받은 편지 {letters.length}통</h2>
+            {!letters.length && <p style={{ textAlign: "center", color: "var(--muted)" }}>아직 편지가 없어요. 링크를 친구에게 보내보세요!</p>}
+            <ul className="letter-list">
+              {letters.map((l) => {
+                const p = getPaper(l.paper);
+                return (
+                  <li key={l.id}>
+                    <button style={{ background: p.bg, color: p.ink }} onClick={() => { setInbox(false); setReading(l); }}>
+                      {LETTER_ORNAMENTS.find((o) => o.key === l.ornament)?.file
+                        ? <ModelThumb file={LETTER_ORNAMENTS.find((o) => o.key === l.ornament)!.file!} alt="" />
+                        : <span style={{ fontSize: 22 }}>{p.emoji}</span>} From. {l.from}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {toast && <div className="toast">{toast}</div>}
+    </main>
+  );
+}
+
+// ── 편지 쓰기 (학생 아이디어: 이미지(장식) 고르기 + 이름 + 메모, 셋 다 써야 통과) ──
+function WriteLetter({ to, username, onClose, onDone }: { to: string; username: string; onClose: () => void; onDone: () => void }) {
+  const [ornament, setOrnament] = useState<string | null>(null);
+  const [paper, setPaper] = useState(PAPERS[0].id);
+  const [from, setFrom] = useState("");
+  const [memo, setMemo] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const p = getPaper(paper);
+  const orn = LETTER_ORNAMENTS.find((o) => o.key === ornament);
+
+  // 로그인한 친구면 이름을 미리 채워줘요
+  useEffect(() => {
+    fetch("/api/me").then((r) => r.json()).then((d) => d.user && setFrom((f) => f || d.user.nickname));
+  }, []);
+
+  async function submit() {
+    if (!ornament || !from.trim() || !memo.trim()) return setError("셋다 작성하세요!!!");
+    setBusy(true);
+    const res = await fetch(`/api/letters/${username}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ornament, paper, from, memo }),
+    });
+    setBusy(false);
+    if (!res.ok) return setError((await res.json()).error ?? "다시 시도해주세요.");
+    onDone();
+  }
+
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal wide" onClick={(e) => e.stopPropagation()}>
+        <button className="close" onClick={onClose} aria-label="닫기">×</button>
+        <h2>💌 {to}의 트리에 편지 달기</h2>
+
+        <h3 className="step"><b>1</b> 어떤 장식으로 달까요?</h3>
+        <div className="palette scroll ornaments">
+          {LETTER_ORNAMENTS.map((o) => (
+            <button key={o.key} title={o.name} className={ornament === o.key ? "on" : ""} onClick={() => { setOrnament(o.key); setError(""); }}>
+              {o.file ? <ModelThumb file={o.file} alt={o.name} /> : <span className="e">🎄</span>}
+              {o.name}
+            </button>
+          ))}
+        </div>
+
+        <h3 className="step"><b>2</b> 편지 쓰기</h3>
+        <div className="letter-paper" style={{ background: p.image ? `url(${p.image}) center/cover` : p.bg, color: p.ink }}>
+          <span className="stamp">{orn?.file ? <ModelThumb file={orn.file} alt={orn.name} /> : p.emoji}</span>
+          <div className="to">To. {to}</div>
+          <label className="field">
+            <span style={{ color: "inherit", opacity: 0.7 }}>내 이름</span>
+            <input className="input" value={from} maxLength={20} onChange={(e) => setFrom(e.target.value)} placeholder="이름을 써주세요" />
+          </label>
+          <label className="field" style={{ marginBottom: 0 }}>
+            <span style={{ color: "inherit", opacity: 0.7 }}>메모</span>
+            <textarea className="textarea" value={memo} maxLength={500} onChange={(e) => setMemo(e.target.value)} placeholder="메리 크리스마스! 🎄" />
+          </label>
+          <div style={{ textAlign: "right", fontSize: 12, opacity: 0.6, marginTop: 4 }}>{memo.length}/500</div>
+        </div>
+
+        <div className="paper-row" aria-label="편지지 고르기">
+          <span>편지지</span>
+          {PAPERS.map((x) => (
+            <button
+              key={x.id}
+              title={x.name}
+              className={paper === x.id ? "on" : ""}
+              style={{ background: x.image ? `url(${x.image}) center/cover` : x.bg }}
+              onClick={() => setPaper(x.id)}
+            >
+              {x.emoji}
+            </button>
+          ))}
+        </div>
+
+        {error && <p className="error" style={{ fontSize: 18, marginTop: 12 }}>{error}</p>}
+        <button className="btn block" style={{ marginTop: 14 }} onClick={submit} disabled={busy}>
+          {busy ? "다는 중..." : orn ? `🎄 '${orn.name}'(으)로 트리에 달기` : "🎄 트리에 달기"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ReadLetter({ letter, isOwner, canRead, to, dd, onClose }: { letter: PublicLetter; isOwner: boolean; canRead: boolean; to: string; dd: number; onClose: () => void }) {
+  const p = getPaper(letter.paper);
+  const orn = LETTER_ORNAMENTS.find((o) => o.key === letter.ornament);
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <button className="close" onClick={onClose} aria-label="닫기">×</button>
+        <div className="letter-paper" style={{ background: p.image ? `url(${p.image}) center/cover` : p.bg, color: p.ink }}>
+          <span className="stamp">{orn?.file ? <ModelThumb file={orn.file} alt={orn.name} /> : p.emoji}</span>
+          <div className="to">To. {to}</div>
+          <div className="memo">
+            {canRead && letter.memo
+              ? letter.memo
+              : isOwner
+                ? `🔒 이 편지는 크리스마스에 열어볼 수 있어요!\n\n조금만 기다려요 (D-${dd})`
+                : "🔒 편지 내용은 트리 주인만 볼 수 있어요."}
+          </div>
+          <div className="from">From. {letter.from}</div>
+        </div>
+      </div>
+    </div>
+  );
+}

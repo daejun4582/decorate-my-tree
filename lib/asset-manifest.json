@@ -1,0 +1,590 @@
+[
+  {
+    "key": "christmas_tree",
+    "category": "tree",
+    "name": "크리스마스 트리",
+    "file": "/models/kaykit/christmas_tree.gltf"
+  },
+  {
+    "key": "christmas_tree_decorated",
+    "category": "tree",
+    "name": "장식된 트리",
+    "file": "/models/kaykit/christmas_tree_decorated.gltf"
+  },
+  {
+    "key": "christmas_tree_withoutlights",
+    "category": "tree",
+    "name": "전구 없는 트리",
+    "file": "/models/kaykit/christmas_tree_withoutLights.gltf"
+  },
+  {
+    "key": "bell",
+    "category": "ornament",
+    "name": "종",
+    "file": "/models/kaykit/bell.gltf"
+  },
+  {
+    "key": "bell_decorated",
+    "category": "ornament",
+    "name": "리본 종",
+    "file": "/models/kaykit/bell_decorated.gltf"
+  },
+  {
+    "key": "candycane_small",
+    "category": "ornament",
+    "name": "지팡이 사탕",
+    "file": "/models/kaykit/candycane_small.gltf"
+  },
+  {
+    "key": "cookie",
+    "category": "ornament",
+    "name": "쿠키",
+    "file": "/models/kaykit/cookie.gltf"
+  },
+  {
+    "key": "gingerbread_man",
+    "category": "ornament",
+    "name": "진저브레드맨",
+    "file": "/models/kaykit/gingerbread_man.gltf"
+  },
+  {
+    "key": "lantern_mini",
+    "category": "ornament",
+    "name": "미니 랜턴",
+    "file": "/models/kaykit/lantern_mini.gltf"
+  },
+  {
+    "key": "mistletoe_a",
+    "category": "ornament",
+    "name": "겨우살이 A",
+    "file": "/models/kaykit/mistletoe_A.gltf"
+  },
+  {
+    "key": "mistletoe_b",
+    "category": "ornament",
+    "name": "겨우살이 B",
+    "file": "/models/kaykit/mistletoe_B.gltf"
+  },
+  {
+    "key": "present_sphere_a_blue",
+    "category": "ornament",
+    "name": "동그란 선물 A (파랑)",
+    "file": "/models/kaykit/present_sphere_A_blue.gltf"
+  },
+  {
+    "key": "present_sphere_a_green",
+    "category": "ornament",
+    "name": "동그란 선물 A (초록)",
+    "file": "/models/kaykit/present_sphere_A_green.gltf"
+  },
+  {
+    "key": "present_sphere_a_red",
+    "category": "ornament",
+    "name": "동그란 선물 A (빨강)",
+    "file": "/models/kaykit/present_sphere_A_red.gltf"
+  },
+  {
+    "key": "present_sphere_a_white",
+    "category": "ornament",
+    "name": "동그란 선물 A (흰색)",
+    "file": "/models/kaykit/present_sphere_A_white.gltf"
+  },
+  {
+    "key": "present_sphere_a_yellow",
+    "category": "ornament",
+    "name": "동그란 선물 A (노랑)",
+    "file": "/models/kaykit/present_sphere_A_yellow.gltf"
+  },
+  {
+    "key": "present_sphere_b_blue",
+    "category": "ornament",
+    "name": "동그란 선물 B (파랑)",
+    "file": "/models/kaykit/present_sphere_B_blue.gltf"
+  },
+  {
+    "key": "present_sphere_b_green",
+    "category": "ornament",
+    "name": "동그란 선물 B (초록)",
+    "file": "/models/kaykit/present_sphere_B_green.gltf"
+  },
+  {
+    "key": "present_sphere_b_red",
+    "category": "ornament",
+    "name": "동그란 선물 B (빨강)",
+    "file": "/models/kaykit/present_sphere_B_red.gltf"
+  },
+  {
+    "key": "present_sphere_b_white",
+    "category": "ornament",
+    "name": "동그란 선물 B (흰색)",
+    "file": "/models/kaykit/present_sphere_B_white.gltf"
+  },
+  {
+    "key": "present_sphere_b_yellow",
+    "category": "ornament",
+    "name": "동그란 선물 B (노랑)",
+    "file": "/models/kaykit/present_sphere_B_yellow.gltf"
+  },
+  {
+    "key": "snowball",
+    "category": "ornament",
+    "name": "눈뭉치",
+    "file": "/models/kaykit/snowball.gltf"
+  },
+  {
+    "key": "wreath",
+    "category": "ornament",
+    "name": "리스",
+    "file": "/models/kaykit/wreath.gltf"
+  },
+  {
+    "key": "basketball",
+    "category": "floor",
+    "name": "농구공",
+    "file": "/models/kaykit/basketball.gltf"
+  },
+  {
+    "key": "football",
+    "category": "floor",
+    "name": "축구공",
+    "file": "/models/kaykit/football.gltf"
+  },
+  {
+    "key": "gingerbread_house",
+    "category": "floor",
+    "name": "과자집",
+    "file": "/models/kaykit/gingerbread_house.gltf"
+  },
+  {
+    "key": "gingerbread_house_decorated",
+    "category": "floor",
+    "name": "장식된 과자집",
+    "file": "/models/kaykit/gingerbread_house_decorated.gltf"
+  },
+  {
+    "key": "hot_chocolate",
+    "category": "floor",
+    "name": "핫초코",
+    "file": "/models/kaykit/hot_chocolate.gltf"
+  },
+  {
+    "key": "hot_chocolate_decorated",
+    "category": "floor",
+    "name": "장식된 핫초코",
+    "file": "/models/kaykit/hot_chocolate_decorated.gltf"
+  },
+  {
+    "key": "lantern",
+    "category": "floor",
+    "name": "가로등",
+    "file": "/models/kaykit/lantern.gltf"
+  },
+  {
+    "key": "lantern_decorated",
+    "category": "floor",
+    "name": "장식된 가로등",
+    "file": "/models/kaykit/lantern_decorated.gltf"
+  },
+  {
+    "key": "milk",
+    "category": "floor",
+    "name": "우유",
+    "file": "/models/kaykit/milk.gltf"
+  },
+  {
+    "key": "plate_decorated_a",
+    "category": "floor",
+    "name": "간식 접시 A",
+    "file": "/models/kaykit/plate_decorated_A.gltf"
+  },
+  {
+    "key": "plate_decorated_b",
+    "category": "floor",
+    "name": "간식 접시 B",
+    "file": "/models/kaykit/plate_decorated_B.gltf"
+  },
+  {
+    "key": "present_a_blue",
+    "category": "floor",
+    "name": "선물상자 A (파랑)",
+    "file": "/models/kaykit/present_A_blue.gltf"
+  },
+  {
+    "key": "present_a_green",
+    "category": "floor",
+    "name": "선물상자 A (초록)",
+    "file": "/models/kaykit/present_A_green.gltf"
+  },
+  {
+    "key": "present_a_red",
+    "category": "floor",
+    "name": "선물상자 A (빨강)",
+    "file": "/models/kaykit/present_A_red.gltf"
+  },
+  {
+    "key": "present_a_white",
+    "category": "floor",
+    "name": "선물상자 A (흰색)",
+    "file": "/models/kaykit/present_A_white.gltf"
+  },
+  {
+    "key": "present_a_yellow",
+    "category": "floor",
+    "name": "선물상자 A (노랑)",
+    "file": "/models/kaykit/present_A_yellow.gltf"
+  },
+  {
+    "key": "present_b_blue",
+    "category": "floor",
+    "name": "선물상자 B (파랑)",
+    "file": "/models/kaykit/present_B_blue.gltf"
+  },
+  {
+    "key": "present_b_green",
+    "category": "floor",
+    "name": "선물상자 B (초록)",
+    "file": "/models/kaykit/present_B_green.gltf"
+  },
+  {
+    "key": "present_b_red",
+    "category": "floor",
+    "name": "선물상자 B (빨강)",
+    "file": "/models/kaykit/present_B_red.gltf"
+  },
+  {
+    "key": "present_b_white",
+    "category": "floor",
+    "name": "선물상자 B (흰색)",
+    "file": "/models/kaykit/present_B_white.gltf"
+  },
+  {
+    "key": "present_b_yellow",
+    "category": "floor",
+    "name": "선물상자 B (노랑)",
+    "file": "/models/kaykit/present_B_yellow.gltf"
+  },
+  {
+    "key": "present_c_blue",
+    "category": "floor",
+    "name": "선물상자 C (파랑)",
+    "file": "/models/kaykit/present_C_blue.gltf"
+  },
+  {
+    "key": "present_c_green",
+    "category": "floor",
+    "name": "선물상자 C (초록)",
+    "file": "/models/kaykit/present_C_green.gltf"
+  },
+  {
+    "key": "present_c_red",
+    "category": "floor",
+    "name": "선물상자 C (빨강)",
+    "file": "/models/kaykit/present_C_red.gltf"
+  },
+  {
+    "key": "present_c_white",
+    "category": "floor",
+    "name": "선물상자 C (흰색)",
+    "file": "/models/kaykit/present_C_white.gltf"
+  },
+  {
+    "key": "present_c_yellow",
+    "category": "floor",
+    "name": "선물상자 C (노랑)",
+    "file": "/models/kaykit/present_C_yellow.gltf"
+  },
+  {
+    "key": "present_d_blue",
+    "category": "floor",
+    "name": "선물상자 D (파랑)",
+    "file": "/models/kaykit/present_D_blue.gltf"
+  },
+  {
+    "key": "present_d_green",
+    "category": "floor",
+    "name": "선물상자 D (초록)",
+    "file": "/models/kaykit/present_D_green.gltf"
+  },
+  {
+    "key": "present_d_red",
+    "category": "floor",
+    "name": "선물상자 D (빨강)",
+    "file": "/models/kaykit/present_D_red.gltf"
+  },
+  {
+    "key": "present_d_white",
+    "category": "floor",
+    "name": "선물상자 D (흰색)",
+    "file": "/models/kaykit/present_D_white.gltf"
+  },
+  {
+    "key": "present_d_yellow",
+    "category": "floor",
+    "name": "선물상자 D (노랑)",
+    "file": "/models/kaykit/present_D_yellow.gltf"
+  },
+  {
+    "key": "present_e_blue",
+    "category": "floor",
+    "name": "선물상자 E (파랑)",
+    "file": "/models/kaykit/present_E_blue.gltf"
+  },
+  {
+    "key": "present_e_green",
+    "category": "floor",
+    "name": "선물상자 E (초록)",
+    "file": "/models/kaykit/present_E_green.gltf"
+  },
+  {
+    "key": "present_e_red",
+    "category": "floor",
+    "name": "선물상자 E (빨강)",
+    "file": "/models/kaykit/present_E_red.gltf"
+  },
+  {
+    "key": "present_e_white",
+    "category": "floor",
+    "name": "선물상자 E (흰색)",
+    "file": "/models/kaykit/present_E_white.gltf"
+  },
+  {
+    "key": "present_e_yellow",
+    "category": "floor",
+    "name": "선물상자 E (노랑)",
+    "file": "/models/kaykit/present_E_yellow.gltf"
+  },
+  {
+    "key": "present_f_blue",
+    "category": "floor",
+    "name": "선물상자 F (파랑)",
+    "file": "/models/kaykit/present_F_blue.gltf"
+  },
+  {
+    "key": "present_f_green",
+    "category": "floor",
+    "name": "선물상자 F (초록)",
+    "file": "/models/kaykit/present_F_green.gltf"
+  },
+  {
+    "key": "present_f_red",
+    "category": "floor",
+    "name": "선물상자 F (빨강)",
+    "file": "/models/kaykit/present_F_red.gltf"
+  },
+  {
+    "key": "present_f_white",
+    "category": "floor",
+    "name": "선물상자 F (흰색)",
+    "file": "/models/kaykit/present_F_white.gltf"
+  },
+  {
+    "key": "present_f_yellow",
+    "category": "floor",
+    "name": "선물상자 F (노랑)",
+    "file": "/models/kaykit/present_F_yellow.gltf"
+  },
+  {
+    "key": "snowball_cannon",
+    "category": "floor",
+    "name": "눈뭉치 대포",
+    "file": "/models/kaykit/snowball_cannon.gltf"
+  },
+  {
+    "key": "snowball_pile",
+    "category": "floor",
+    "name": "눈뭉치 더미",
+    "file": "/models/kaykit/snowball_pile.gltf"
+  },
+  {
+    "key": "snowman_a",
+    "category": "floor",
+    "name": "눈사람 A",
+    "file": "/models/kaykit/snowman_A.gltf"
+  },
+  {
+    "key": "snowman_b",
+    "category": "floor",
+    "name": "눈사람 B",
+    "file": "/models/kaykit/snowman_B.gltf"
+  },
+  {
+    "key": "train_locomotive",
+    "category": "floor",
+    "name": "기차 머리",
+    "file": "/models/kaykit/train_locomotive.gltf"
+  },
+  {
+    "key": "train_tender_coal",
+    "category": "floor",
+    "name": "석탄 기차칸",
+    "file": "/models/kaykit/train_tender_coal.gltf"
+  },
+  {
+    "key": "train_tender_empty",
+    "category": "floor",
+    "name": "빈 기차칸",
+    "file": "/models/kaykit/train_tender_empty.gltf"
+  },
+  {
+    "key": "train_tender_presents_a",
+    "category": "floor",
+    "name": "선물 실은 기차칸 A",
+    "file": "/models/kaykit/train_tender_presents_A.gltf"
+  },
+  {
+    "key": "train_tender_presents_b",
+    "category": "floor",
+    "name": "선물 실은 기차칸 B",
+    "file": "/models/kaykit/train_tender_presents_B.gltf"
+  },
+  {
+    "key": "train_wagon",
+    "category": "floor",
+    "name": "기차 화물칸",
+    "file": "/models/kaykit/train_wagon.gltf"
+  },
+  {
+    "key": "carpet_round_large",
+    "category": "room",
+    "name": "큰 러그",
+    "file": "/models/kaykit/carpet_round_large.gltf"
+  },
+  {
+    "key": "carpet_round_small",
+    "category": "room",
+    "name": "작은 러그",
+    "file": "/models/kaykit/carpet_round_small.gltf"
+  },
+  {
+    "key": "chair_large_blue",
+    "category": "room",
+    "name": "안락의자 (파랑)",
+    "file": "/models/kaykit/chair_large_blue.gltf"
+  },
+  {
+    "key": "chair_large_brown",
+    "category": "room",
+    "name": "안락의자 (갈색)",
+    "file": "/models/kaykit/chair_large_brown.gltf"
+  },
+  {
+    "key": "chair_large_green",
+    "category": "room",
+    "name": "안락의자 (초록)",
+    "file": "/models/kaykit/chair_large_green.gltf"
+  },
+  {
+    "key": "chair_large_red",
+    "category": "room",
+    "name": "안락의자 (빨강)",
+    "file": "/models/kaykit/chair_large_red.gltf"
+  },
+  {
+    "key": "christmas_tree_base",
+    "category": "room",
+    "name": "트리 받침",
+    "file": "/models/kaykit/christmas_tree_base.gltf"
+  },
+  {
+    "key": "footstool_blue",
+    "category": "room",
+    "name": "발받침 (파랑)",
+    "file": "/models/kaykit/footstool_blue.gltf"
+  },
+  {
+    "key": "footstool_brown",
+    "category": "room",
+    "name": "발받침 (갈색)",
+    "file": "/models/kaykit/footstool_brown.gltf"
+  },
+  {
+    "key": "footstool_green",
+    "category": "room",
+    "name": "발받침 (초록)",
+    "file": "/models/kaykit/footstool_green.gltf"
+  },
+  {
+    "key": "footstool_red",
+    "category": "room",
+    "name": "발받침 (빨강)",
+    "file": "/models/kaykit/footstool_red.gltf"
+  },
+  {
+    "key": "plate_blue",
+    "category": "room",
+    "name": "접시 (파랑)",
+    "file": "/models/kaykit/plate_blue.gltf"
+  },
+  {
+    "key": "plate_red",
+    "category": "room",
+    "name": "접시 (빨강)",
+    "file": "/models/kaykit/plate_red.gltf"
+  },
+  {
+    "key": "plate_small_blue",
+    "category": "room",
+    "name": "작은 접시 (파랑)",
+    "file": "/models/kaykit/plate_small_blue.gltf"
+  },
+  {
+    "key": "plate_small_red",
+    "category": "room",
+    "name": "작은 접시 (빨강)",
+    "file": "/models/kaykit/plate_small_red.gltf"
+  },
+  {
+    "key": "plate_small_white",
+    "category": "room",
+    "name": "작은 접시 (흰색)",
+    "file": "/models/kaykit/plate_small_white.gltf"
+  },
+  {
+    "key": "plate_white",
+    "category": "room",
+    "name": "접시 (흰색)",
+    "file": "/models/kaykit/plate_white.gltf"
+  },
+  {
+    "key": "stool",
+    "category": "room",
+    "name": "나무 의자",
+    "file": "/models/kaykit/stool.gltf"
+  },
+  {
+    "key": "tracks_crossing",
+    "category": "room",
+    "name": "기찻길 (CROSSING)",
+    "file": "/models/kaykit/tracks_crossing.gltf"
+  },
+  {
+    "key": "tracks_curve",
+    "category": "room",
+    "name": "기찻길 (CURVE)",
+    "file": "/models/kaykit/tracks_curve.gltf"
+  },
+  {
+    "key": "tracks_split_left",
+    "category": "room",
+    "name": "기찻길 (SPLIT LEFT)",
+    "file": "/models/kaykit/tracks_split_left.gltf"
+  },
+  {
+    "key": "tracks_split_right",
+    "category": "room",
+    "name": "기찻길 (SPLIT RIGHT)",
+    "file": "/models/kaykit/tracks_split_right.gltf"
+  },
+  {
+    "key": "tracks_straight",
+    "category": "room",
+    "name": "기찻길 (STRAIGHT)",
+    "file": "/models/kaykit/tracks_straight.gltf"
+  },
+  {
+    "key": "tracks_straight_station",
+    "category": "room",
+    "name": "기찻길 (STRAIGHT STATION)",
+    "file": "/models/kaykit/tracks_straight_station.gltf"
+  }
+]

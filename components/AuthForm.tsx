@@ -1,0 +1,53 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
+  const router = useRouter();
+  const [form, setForm] = useState({ username: "", nickname: "", password: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    const res = await fetch(`/api/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+    const data = await res.json();
+    setBusy(false);
+    if (!res.ok) return setError(data.error ?? "문제가 생겼어요.");
+    router.push(data.next);
+    router.refresh();
+  }
+
+  const signup = mode === "signup";
+  return (
+    <main className="center">
+      <form className="card" onSubmit={submit}>
+        <h1>{signup ? "🎄 회원가입" : "🎅 로그인"}</h1>
+        <p className="sub">{signup ? "가입하면 바로 트리를 꾸밀 수 있어요!" : "다시 만나서 반가워요"}</p>
+        <label className="field">
+          <span>아이디 (영어 소문자, 숫자) — 트리 주소가 돼요</span>
+          <input className="input" value={form.username} onChange={set("username")} autoComplete="username" autoCapitalize="none" placeholder="minsu_2026" required />
+        </label>
+        {signup && (
+          <label className="field">
+            <span>닉네임 (트리에 보이는 이름)</span>
+            <input className="input" value={form.nickname} onChange={set("nickname")} maxLength={12} placeholder="민수" required />
+          </label>
+        )}
+        <label className="field">
+          <span>비밀번호 (4자 이상)</span>
+          <input className="input" type="password" value={form.password} onChange={set("password")} autoComplete={signup ? "new-password" : "current-password"} required />
+        </label>
+        {error && <p className="error">{error}</p>}
+        <button className="btn block" disabled={busy}>{busy ? "잠깐만요..." : signup ? "가입하고 트리 꾸미기" : "로그인"}</button>
+        <p className="foot">
+          {signup ? <>이미 계정이 있나요? <Link href="/login">로그인</Link></> : <>처음이에요? <Link href="/signup">회원가입</Link></>}
+        </p>
+      </form>
+    </main>
+  );
+}
