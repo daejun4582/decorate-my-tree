@@ -1,5 +1,12 @@
 # 🎄 내 트리를 꾸며조!
 
+[![CI](https://github.com/daejun4582/decorate-my-tree/actions/workflows/ci.yml/badge.svg)](https://github.com/daejun4582/decorate-my-tree/actions/workflows/ci.yml)
+
+🌐 **사이트: https://tree-letters-theta.vercel.app**
+
+> `main` 에 push 하면 GitHub Actions(CI: 타입 검사 + 빌드)와 Vercel 자동 배포(CD)가 같이 돌아요.
+> PR 을 열면 미리보기 URL 이 자동으로 달려요.
+
 학생 아이디어(편지지 고르기 → 이름 → 메모 → "셋다 작성하세요!!!")를 바탕으로 만든
 3D 크리스마스 롤링페이퍼 사이트입니다. (참고 서비스: colormytree.me)
 
@@ -29,6 +36,8 @@ npm run dev
 http://localhost:3000 — `BLOB_READ_WRITE_TOKEN` 이 없으면 데이터가 `.data/` 폴더에 저장돼요.
 
 ## Vercel 배포
+
+> 이 저장소는 이미 Vercel 프로젝트 `tree-letters` 에 연결되어 있어요. 아래는 처음부터 새로 만들 때의 순서예요.
 
 1. 이 폴더를 GitHub 저장소에 올리고 Vercel에서 **Import Project**
 2. Vercel 프로젝트 → **Storage → Create → Blob** → 프로젝트에 연결
