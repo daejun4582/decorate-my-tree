@@ -54,9 +54,9 @@ export function softDot() {
 }
 
 /** 은은하게 퍼지는 빛 (편지 장식 뒤, 줄전구, 달무리) */
-export function glowSprite(color = "#fff4d6", opacity = 0.6) {
+export function glowSprite(color = "#fff4d6", opacity = 0.6, additive = true) {
   const sp = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: softDot(), color, transparent: true, depthWrite: false, opacity, blending: THREE.AdditiveBlending }),
+    new THREE.SpriteMaterial({ map: softDot(), color, transparent: true, depthWrite: false, opacity, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }),
   );
   sp.renderOrder = -1;
   return sp;

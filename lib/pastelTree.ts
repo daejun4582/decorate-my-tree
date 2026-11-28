@@ -13,7 +13,10 @@ export type PastelPalette = {
   garland: string;
   star: string;
   trunk: string;
+  balls?: string[]; // 광택 방울 색 (없으면 기본 파스텔 방울)
 };
+
+const DEFAULT_BALLS = ["#f4a7a0", "#f6c9de", "#a9e3d3", "#f8d98a", "#ffffff", "#c9c0f5"];
 
 /** 한 가지 색 트리: 같은 색인데 위로 갈수록 아주 살짝 밝게 (층이 구분되게) */
 function solid(name: string, base: string, garland = "#fff1d6", trunk = "#e3b3a5"): PastelPalette {
@@ -31,14 +34,14 @@ export const PASTEL_PALETTES: Record<string, PastelPalette> = {
   mint: { name: "민트 그라데이션", group: "mix", layers: ["#6fbfae", "#8fd3c1", "#b6e6d6", "#d6f3ea"], garland: "#fbe6c2", star: "#f7da7a", trunk: "#d9b7a6" },
   strawberry: { name: "딸기 그라데이션", group: "mix", layers: ["#e99bb8", "#f7b0c8", "#ffcadb", "#ffe1ea"], garland: "#fff1d6", star: "#f7da7a", trunk: "#e3b3a5" },
   // 한 가지 색
-  mintsolid: solid("민트", "#9edbc8"),
-  strawberrymilk: solid("딸기우유", "#f9c3d5"),
-  lavendersolid: solid("라벤더", "#cdbdf2"),
-  sky: solid("하늘", "#aed3f5"),
-  lemon: solid("레몬", "#f9e59a", "#ffffff"),
-  peach: solid("복숭아", "#fbc8a8"),
+  mintsolid: solid("민트", "#8fd4bf"),
+  strawberrymilk: solid("딸기우유", "#f5abc4"),
+  lavendersolid: solid("라벤더", "#c2adf0"),
+  sky: solid("하늘", "#9cc8f2"),
+  lemon: solid("레몬", "#f6da7c", "#ffffff"),
+  peach: solid("복숭아", "#f8b493"),
   snow: solid("눈사람", "#f4f2fb", "#f9b7cc", "#d9b9c4"),
-  matcha: solid("말차", "#b9d99c"),
+  matcha: solid("말차", "#a7cf88"),
 };
 export const DEFAULT_PASTEL = "lavender";
 
@@ -114,7 +117,7 @@ function puffyStar(color: string) {
  * 파스텔 클레이 트리 만들기 (높이 약 4.6, 바닥 y=0)
  * 층 메시는 userData.surface = true (편지 장식이 붙는 곳)
  */
-export function buildPastelTree(paletteKey: string, showStar = true): THREE.Group {
+export function buildPastelTree(paletteKey: string, showStar = true, baubles = true): THREE.Group {
   const P = PASTEL_PALETTES[paletteKey] ?? PASTEL_PALETTES[DEFAULT_PASTEL];
   const g = new THREE.Group();
 
@@ -142,6 +145,42 @@ export function buildPastelTree(paletteKey: string, showStar = true): THREE.Grou
   const garland = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 320, 0.07, 10), clay(P.garland, { clearcoat: 0.6 }));
   garland.castShadow = true;
   g.add(garland);
+
+  // 광택 파스텔 방울 (시제품처럼). 자리는 고정 씨앗이라 늘 같은 곳에 달려요
+  if (baubles) {
+    const balls = P.balls ?? DEFAULT_BALLS;
+    const geo = new THREE.SphereGeometry(0.15, 28, 18);
+    const mats = balls.map((c) => clay(c, { clearcoat: 0.85, clearcoatRoughness: 0.18, roughness: 0.3, sheen: 0.3 }));
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 16; i++) {
+      const y = 0.95 + rnd() * (PASTEL_TOP - 1.7), a = rnd() * Math.PI * 2, r = radiusAt(y) + 0.07;
+      const b = new THREE.Mesh(geo, mats[i % mats.length]);
+      b.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      b.scale.setScalar(0.8 + rnd() * 0.55);
+      b.castShadow = true;
+      g.add(b);
+    }
+  }
+
+  // 구름 같은 눈 받침
+  const cloudMat = clay("#fbf6fb", { sheen: 1, clearcoat: 0.12, roughness: 0.55 });
+  const blob = new THREE.SphereGeometry(1, 40, 20);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.3, rr = i % 2 ? 1.75 : 1.5;
+    const m = new THREE.Mesh(blob, cloudMat);
+    m.position.set(Math.cos(a) * rr, 0.06, Math.sin(a) * rr);
+    m.scale.set(1.0, 0.32, 1.0);
+    m.receiveShadow = true;
+    m.userData.floor = true;
+    g.add(m);
+  }
+  const cloud = new THREE.Mesh(blob, cloudMat);
+  cloud.scale.set(2.25, 0.34, 2.25);
+  cloud.position.y = 0.04;
+  cloud.receiveShadow = true;
+  cloud.userData.floor = true;
+  g.add(cloud);
 
   if (showStar) {
     const star = puffyStar(P.star);

@@ -141,6 +141,7 @@ export default function TreeScene(props: Props) {
       const { tree, letters = [], mode } = propsRef.current;
       const treeFile = treeFileOf(tree.treeModel, tree.showStar);
       const theme = getTheme(tree.roomTheme);
+      const isPastel = tree.treeModel === PASTEL_TREE_KEY;
 
       // 아직 안 불러온 KayKit 모델이 있으면 불러오고 다시 그리기
       const needed = [
@@ -167,18 +168,24 @@ export default function TreeScene(props: Props) {
       hemi.color.set(theme.hemiSky);
       hemi.groundColor.set(theme.hemiGround);
       hemi.intensity = theme.hemi;
-      sun.intensity = theme.moon;
-      sun.color.set(theme.kind === "outdoor" ? "#dfe4ff" : "#fff6ea");
-      fireLevel = theme.fire;
+      // 파스텔 트리는 시제품처럼 하얀 스튜디오 빛 (색이 바래지 않게)
+      sun.intensity = isPastel ? 1.15 : theme.moon;
+      sun.color.set(isPastel ? "#fff8f0" : theme.kind === "outdoor" ? "#dfe4ff" : "#fff6ea");
+      if (isPastel) {
+        hemi.color.set("#ffffff");
+        hemi.groundColor.set("#d8c8f0");
+        hemi.intensity = 0.9;
+      }
+      scene.environmentIntensity = isPastel ? 0.75 : 0.55;
+      fireLevel = isPastel ? theme.fire * 0.3 : theme.fire;
       selBox = null;
       decoObjs = new Map();
 
       const w = tree.treeWidth, h = tree.treeHeight;
 
       // ── 트리 ──
-      const isPastel = tree.treeModel === PASTEL_TREE_KEY;
       const treeObj = isPastel
-        ? buildPastelTree(tree.pastelPalette, tree.showStar)
+        ? buildPastelTree(tree.pastelPalette, tree.showStar, tree.lights)
         : (treeFile && isLoaded(treeFile) && cloneModel(treeFile, tree.treeColor, { scale: 1 })) ||
           (treeFile && !wasTried(treeFile) ? null : buildBasicTree(tree)); // KayKit 불러오는 중이면 잠깐 비워둠
       const surfaces: THREE.Object3D[] = [];
@@ -213,7 +220,7 @@ export default function TreeScene(props: Props) {
         content.add(star);
       }
 
-      if (tree.lights && surfaces.length) {
+      if (tree.lights && surfaces.length && !isPastel) {
         const colors = ["#ff4d4d", "#ffd34d", "#4dd2ff", "#7dff6a", "#ff7de9"];
         const N = 50;
         for (let i = 0; i < N; i++) {
@@ -283,7 +290,7 @@ export default function TreeScene(props: Props) {
         placed.push({ p, s: size });
         const holder = new THREE.Group(); // 흔들림/호버용 손잡이
         orn.position.y = -ORNAMENT_SIZE * 0.5;
-        const halo = glowSprite("#fff1cc", 0.4);
+        const halo = glowSprite("#fff1cc", 0.4, false); // 더하기 빛이 아니라 은은하게 (트리가 뿌옇게 안 보이게)
         halo.scale.setScalar(ORNAMENT_SIZE * 1.7);
         halo.position.set(0, -ORNAMENT_SIZE * 0.45, -0.08);
         holder.add(halo, orn);
@@ -471,7 +478,7 @@ export default function TreeScene(props: Props) {
       }
       for (const o of letterObjs) {
         const halo = o.userData.halo as THREE.Sprite | undefined;
-        if (halo) (halo.material as THREE.SpriteMaterial).opacity = 0.32 + 0.14 * Math.sin(t * 2 + o.userData.phase);
+        if (halo) (halo.material as THREE.SpriteMaterial).opacity = 0.22 + 0.1 * Math.sin(t * 2 + o.userData.phase);
       }
       if (selBox) selBox.update();
       backdropUpdate(t);
