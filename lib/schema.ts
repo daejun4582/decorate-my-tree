@@ -1,0 +1,31 @@
+// 내 트리를 꾸며조! — Postgres(Neon) 스키마
+// 앱이 처음 DB에 접속할 때 자동으로 실행돼요 (lib/db.ts → db())
+// 표를 바꾸고 싶으면 여기를 고치세요. (IF NOT EXISTS 라 여러 번 실행돼도 안전해요)
+export const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users (
+  username   text PRIMARY KEY,
+  nickname   text NOT NULL,
+  salt       text NOT NULL,
+  hash       text NOT NULL,            -- scrypt 비밀번호 해시
+  has_tree   boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS trees (
+  username   text PRIMARY KEY REFERENCES users(username) ON DELETE CASCADE,
+  config     jsonb NOT NULL,           -- 트리 꾸미기 설정 (lib/types.ts TreeConfig)
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS letters (
+  id         text PRIMARY KEY,
+  owner      text NOT NULL REFERENCES users(username) ON DELETE CASCADE,  -- 트리 주인
+  from_name  text NOT NULL,
+  memo       text NOT NULL,
+  paper      text NOT NULL,
+  ornament   text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS letters_owner_idx ON letters (owner, created_at);
+`;

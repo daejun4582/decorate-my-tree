@@ -1,16 +1,10 @@
 // 아주 간단한 로그인: 아이디 + 비밀번호(scrypt 해시) + 서명된 쿠키
 import { scryptSync, randomBytes, timingSafeEqual, createHmac } from "crypto";
 import { cookies } from "next/headers";
-import { readJSON, writeJSON } from "./store";
+import type { User } from "./db";
 
-export type User = {
-  username: string;
-  nickname: string;
-  salt: string;
-  hash: string;
-  createdAt: string;
-  hasTree: boolean; // 첫 로그인 때 트리를 꾸몄는지
-};
+export type { User } from "./db";
+export { getUser } from "./db";
 
 const COOKIE = "tree_session";
 const SECRET = process.env.SESSION_SECRET || "dev-only-secret-change-me";
@@ -26,8 +20,6 @@ export function checkPassword(user: User, password: string) {
   return timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(user.hash, "hex"));
 }
 
-export const getUser = (username: string) => readJSON<User>(`users/${username}.json`);
-export const saveUser = (u: User) => writeJSON(`users/${u.username}.json`, u);
 
 function sign(v: string) {
   return createHmac("sha256", SECRET).update(v).digest("base64url");

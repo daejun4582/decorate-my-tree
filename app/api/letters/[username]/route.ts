@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { getUser } from "@/lib/auth";
-import { writeJSON } from "@/lib/store";
+import { addLetter } from "@/lib/db";
 import { PAPERS } from "@/lib/papers";
 import { isLetterOrnament } from "@/lib/ornaments";
 import type { Letter } from "@/lib/types";
@@ -28,6 +28,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ usernam
     from, memo, paper, ornament,
     createdAt: new Date().toISOString(),
   };
-  await writeJSON(`letters/${user.username}/${letter.id}.json`, letter);
+  await addLetter(user.username, letter);
   return NextResponse.json({ ok: true, letter: { ...letter, memo: undefined } });
 }
