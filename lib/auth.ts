@@ -13,9 +13,28 @@ export type User = {
 };
 
 const COOKIE = "tree_session";
-const SECRET = process.env.SESSION_SECRET || "dev-only-secret-change-me";
 
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+
+/**
+ * 쿠키 서명 키. 소스에 적힌 기본값은 없어요 (누구나 읽을 수 있는 키로는 쿠키를 위조할 수 있으니까요).
+ * - 배포(production): SESSION_SECRET 이 없거나 32자보다 짧으면 에러로 멈춰요.
+ * - 로컬 개발: 없으면 서버를 켤 때마다 새 랜덤 키를 만들어요 (서버를 껐다 켜면 다시 로그인).
+ * 빌드할 때는 필요 없도록, 실제로 서명할 때 확인해요.
+ */
+const g = globalThis as { __devSessionSecret?: string };
+function secret(): string {
+  const s = process.env.SESSION_SECRET;
+  if (s && s.length >= 32) return s;
+  if (process.env.NODE_ENV === "production")
+    throw new Error("SESSION_SECRET 환경 변수를 32자 이상으로 설정하세요 (openssl rand -hex 32)");
+  if (s) throw new Error("SESSION_SECRET 이 너무 짧아요. 32자 이상으로 바꾸거나 지워주세요 (openssl rand -hex 32)");
+  if (!g.__devSessionSecret) {
+    g.__devSessionSecret = randomBytes(32).toString("hex");
+    console.warn("[auth] SESSION_SECRET 이 없어서 임시 랜덤 키를 써요. 서버를 다시 켜면 로그인이 풀려요.");
+  }
+  return g.__devSessionSecret;
+}
 
 export function hashPassword(password: string, salt = randomBytes(16).toString("hex")) {
   return { salt, hash: scryptSync(password, salt, 32).toString("hex") };
@@ -26,11 +45,16 @@ export function checkPassword(user: User, password: string) {
   return timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(user.hash, "hex"));
 }
 
-export const getUser = (username: string) => readJSON<User>(`users/${username}.json`);
+/** 아이디 형식이 아니면 저장소를 아예 읽지 않아요 (../ 같은 경로 조작 차단) */
+export const getUser = async (username: string) =>
+  USERNAME_RE.test(username) ? readJSON<User>(`users/${username}.json`) : null;
 export const saveUser = (u: User) => writeJSON(`users/${u.username}.json`, u);
 
+/** 서명 키가 준비됐는지 미리 확인 (가입 정보를 저장하기 전에 불러요) */
+export const assertSessionReady = () => void secret();
+
 function sign(v: string) {
-  return createHmac("sha256", SECRET).update(v).digest("base64url");
+  return createHmac("sha256", secret()).update(v).digest("base64url");
 }
 
 export async function setSession(username: string) {
@@ -55,6 +79,7 @@ export async function currentUsername(): Promise<string | null> {
   const i = raw.lastIndexOf(".");
   const name = raw.slice(0, i);
   const sig = raw.slice(i + 1);
+  if (i < 0 || !USERNAME_RE.test(name)) return null;
   const expected = sign(name);
   if (sig.length !== expected.length) return null;
   return timingSafeEqual(Buffer.from(sig), Buffer.from(expected)) ? name : null;
