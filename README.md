@@ -1,30 +1,63 @@
-# 🎄 내 트리를 꾸며조!
+# 🎄 메리 트리스마스
+
+> ✨ 말랑산타와 함께하는 ✨ · **내 트리를 꾸며조!** 크리스마스 롤링페이퍼
 
 [![CI](https://github.com/daejun4582/decorate-my-tree/actions/workflows/ci.yml/badge.svg)](https://github.com/daejun4582/decorate-my-tree/actions/workflows/ci.yml)
 
 🌐 **사이트: https://tree-letters-theta.vercel.app**
 
+나만의 3D 트리를 꾸미고 링크를 친구에게 보내면, 친구들이 트리에 장식으로 편지를 달아 줘요.
+편지는 크리스마스에 열어 봐요. 화면 오른쪽 아래에는 만지면 말랑하게 반응하는 **말랑산타**가 따라다니며 길을 알려 줘요.
+
+학생 아이디어(편지지 고르기 → 이름 → 메모 → "셋다 작성하세요!!!")를 바탕으로 만든 코딩스튜디오 프로젝트예요. (참고 서비스: colormytree.me)
+
 > `main` 에 push 하면 GitHub Actions(CI: 타입 검사 + 빌드)와 Vercel 자동 배포(CD)가 같이 돌아요.
 > PR 을 열면 미리보기 URL 이 자동으로 달려요.
 
-학생 아이디어(편지지 고르기 → 이름 → 메모 → "셋다 작성하세요!!!")를 바탕으로 만든
-3D 크리스마스 롤링페이퍼 사이트입니다. (참고 서비스: colormytree.me)
+## 기술
 
-- **3D 에셋**: [KayKit Holiday Bits](https://kaylousberg.itch.io/holiday-bits) (CC0) — `public/models/kaykit/`
-- **기술**: Next.js 15 (App Router) + three.js + Vercel Blob
+| 부분 | 쓴 것 |
+|---|---|
+| 웹 | Next.js 15 (App Router) + React 19 + TypeScript |
+| 3D 트리 | three.js · 파스텔 클레이 트리(코드로 만든 트리) + [KayKit Holiday Bits](https://kaylousberg.itch.io/holiday-bits) (CC0) |
+| 말랑이 | 그림 한 장을 휘게 하는 2D 말랑 엔진 (`lib/malangEngine.ts`, WebGL) |
+| 데이터 | Neon Postgres (Vercel 연동) · 로컬에서는 `.data/` 폴더에 JSON |
+| 배포 | Vercel (함수 지역 싱가포르 `sin1`, DB와 같은 곳) |
 
 ## 흐름
 
-1. 회원가입 (아이디 / 닉네임 / 비밀번호) → **첫 로그인 때 트리 꾸미기 화면(`/edit`)으로 이동**
-2. **트리 주인은 기본만 꾸며요**: 트리 고르기(기본 = KayKit "빈 트리") → 색·키·통통함 → 트리 밑·방 소품
-   - 🎁 트리 밑에: 선물상자, 눈사람, 과자집, 기차 … / 🛋️ 방 꾸미기: 안락의자, 러그 …
-   - 바닥에 마우스를 올리면 반투명 미리보기, 클릭하면 "뿅" 하고 놓여요
-   - "빈 트리"는 KayKit 전구 없는 트리에서 텍스처 색으로 원래 장식을 걷어낸 버전이에요 (`lib/assets.ts` → `stripOrnaments`)
-3. 저장하면 `/tree/아이디` 방이 생겨요. 링크를 보내거나, 친구들이 **🔍 친구 트리 찾기(`/friends`)** 에서 아이디를 정확히 입력해서 찾아 들어와요 (전체 목록은 안 보여요)
-4. **나무에 달리는 장식 = 친구들 편지.** 친구는 ① KayKit 장식(이미지) ② 이름 ③ 메모를 써서 달아요 (편지지는 선택)
-   - 셋 중 하나라도 비면 `셋다 작성하세요!!!`
-5. 장식에 마우스를 올리면 떠오르고 빛나며 "💌 From. 이름" 이 뜨고, 클릭하면 편지가 열려요
-6. 편지 내용은 **트리 주인만, 크리스마스(12/25)부터** 읽을 수 있어요. 설정에서 편지 개수 숨기기 가능
+1. **첫 화면** — "메리 트리스마스" + 크리스마스까지 남은 시간. 가입하거나 🔍 친구 트리를 찾아가요
+2. **회원가입** (아이디 / 닉네임 / 비밀번호) → 첫 로그인 때 **트리 꾸미기(`/edit`)** 로 이동, 말랑이가 칸을 하나씩 짚어 주며 안내해요
+3. **트리 주인은 기본만 꾸며요**
+   - 🌲 트리 고르기(파스텔 클레이 트리 / KayKit 트리) → 🎨 색 조합·키·통통함 → 🌙 배경(눈 내리는 밤 등) → ✨ 전구·눈 효과
+   - 🎁 방 꾸미기: 선물상자, 눈사람, 과자집, 기차, 안락의자… 바닥에 올리면 미리보기, 클릭하면 "뿅"
+   - 🔒 설정: 편지 개수 숨기기
+4. **링크 보내기** — 저장하면 `/tree/아이디` 방이 생겨요. 공유창에서 링크 복사·카톡으로 보내기·QR 코드
+   - 친구는 **🔍 친구 트리 찾기(`/friends`)** 에서 아이디를 정확히 입력해야 찾을 수 있어요 (전체 목록은 안 보여요). ⭐ 저장해 두면 친구 목록에 남아요
+5. **나무에 달리는 장식 = 친구들 편지.** 친구는 ① 장식 ② 이름 ③ 메모를 써서 달아요 (편지지는 선택). 셋 중 하나라도 비면 `셋다 작성하세요!!!`
+6. 장식에 마우스를 올리면 떠오르며 "💌 From. 이름", 클릭하면 편지가 열려요. **편지 내용은 트리 주인만, 크리스마스(12/25)부터** 읽을 수 있어요
+
+## 🧸 말랑 비서
+
+모든 화면 오른쪽 아래에서 따라다니는 친구예요 (`components/MalangDock.tsx`, `app/layout.tsx` 에 한 번만 들어가요).
+
+- **꾹 누르거나 잡아당기면** 말랑하게 늘어나고 소리가 나요. 화면에 맞는 한마디(D-day, 새 편지, 다음 미션…)를 해 줘요
+- 발밑 **🧸 설정창**: 친구 고르기 · 꾸미기(산타 모자, 목도리, 루돌프 뿔) · 세부 설정(효과음, 🎵 캐럴, 크기, 숨기기) · 미션
+- **미션**을 하면 친구 5명과 꾸미기 3개가 하나씩 열려요 (`lib/malang.ts` → `MALANG_MISSIONS`)
+
+  | 미션 | 보상 |
+  |---|---|
+  | 가입하기 | 말랑산타 |
+  | 내 트리 만들기 | 진저쿠키 |
+  | 내 트리 링크 공유하기 | 🎅 산타 모자 |
+  | 친구 트리에 편지 1통 쓰기 | 트리젤리 |
+  | 첫 편지 받기 | 🧣 목도리 |
+  | 친구 3명 ⭐ 저장하기 | 방울이 |
+  | 내 링크로 친구 1명 가입시키기 | 🦌 루돌프 뿔 |
+  | 친구 3명에게 편지 쓰기 | 별젤리 |
+  | 말랑이 100번 말랑하기 | 코코아 |
+
+- **🎮 말랑 놀이터(`/malang`)**: 말랑이를 화면 가득 크게 만져 보는 곳
 
 ## 로컬에서 실행
 
@@ -33,41 +66,49 @@ npm install
 npm run dev
 ```
 
-http://localhost:3000 — `BLOB_READ_WRITE_TOKEN` 이 없으면 데이터가 `.data/` 폴더에 저장돼요.
+http://localhost:3000 — `DATABASE_URL` 이 없으면 데이터가 `.data/` 폴더에 저장되고, `SESSION_SECRET` 이 없으면 임시 키를 써요 (서버를 다시 켜면 로그인이 풀려요).
 
 ## Vercel 배포
 
-> 이 저장소는 이미 Vercel 프로젝트 `tree-letters` 에 연결되어 있어요. 아래는 처음부터 새로 만들 때의 순서예요.
+> 이 저장소는 이미 Vercel 프로젝트 `tree-letters` 에 연결되어 있어요 (main → 프로덕션, PR → 미리보기). 아래는 처음부터 새로 만들 때의 순서예요.
 
-1. 이 폴더를 GitHub 저장소에 올리고 Vercel에서 **Import Project**
-2. Vercel 프로젝트 → **Storage → Create → Blob** → 프로젝트에 연결
-   (`BLOB_READ_WRITE_TOKEN` 이 자동으로 들어가요. 회원 정보가 들어가니 **Private** 스토어 권장)
-3. **Settings → Environment Variables** 에 추가
+1. GitHub 저장소를 Vercel에서 **Import Project**
+2. Vercel 프로젝트 → **Storage → Neon (Postgres)** 연결 → `DATABASE_URL` 이 자동으로 들어가요. 표(테이블)는 처음 쓸 때 자동으로 만들어져요 (`lib/schema.ts`)
+3. **Settings → Environment Variables**
    | 이름 | 값 |
    |---|---|
-   | `SESSION_SECRET` | **필수.** 32자 이상 랜덤 문자열 (`openssl rand -hex 32`). Production·Preview 둘 다에 넣어요. 없으면 로그인이 에러로 멈춰요 |
-   | `BLOB_ACCESS` | `private` (Public 스토어로 만들었다면 `public`) |
+   | `SESSION_SECRET` | **필수.** 32자 이상 랜덤 문자열 (`openssl rand -hex 32`). Production·Preview 둘 다 |
    | `LETTER_OPEN_DATE` | (선택) 편지 열람일. 테스트할 땐 지난 날짜 예: `2026-11-01T00:00:00+09:00` |
 4. Redeploy
 
-## 저장 구조 (Blob)
+## 저장 구조 (Postgres)
 
-```
-users/{아이디}.json            회원 (비밀번호는 scrypt 해시)
-trees/{아이디}.json            트리 꾸미기 설정
-letters/{아이디}/{편지id}.json  편지 하나당 파일 하나 (동시에 여러 명이 써도 안 겹침)
-```
+| 표 | 내용 |
+|---|---|
+| `users` | 회원 (비밀번호는 scrypt 해시) |
+| `trees` | 트리 꾸미기 설정 |
+| `letters` | 편지 (트리 주인별) |
+| `friends` | ⭐ 저장한 친구 트리 |
+| `malang` | 내 말랑이(친구·꾸미기)와 미션 진행도 |
+
+예전 Vercel Blob 데이터는 `scripts/migrate-blob-to-postgres.mjs` 로 옮겼어요.
 
 ## 코드 지도 (학생들이 AI와 고쳐볼 곳)
 
 | 파일 | 내용 |
 |---|---|
-| `components/TreeScene.tsx` | three.js 장면: 방, 트리, 전구, 눈, 편지봉투, 클릭 처리 |
-| `lib/assets.ts` | KayKit 모델 불러오기, 색 입히기, 크기 맞추기, 썸네일 |
-| `scripts/build-asset-manifest.mjs` | `public/models` 를 훑어서 모델 목록·한글 이름·분류 생성 |
-| `lib/papers.ts` | 편지지 목록 (학생 아이디어의 "배열로 이미지 나열") |
+| `app/page.tsx` | 첫 화면 (메리 트리스마스, 카운트다운) |
 | `app/edit/page.tsx` | 트리 꾸미기 화면 |
 | `app/tree/[username]/page.tsx` | 트리 보기 + 편지 달기 / 읽기 |
+| `components/TreeScene.tsx` | three.js 장면: 방, 트리, 전구, 눈, 편지봉투, 클릭 처리 |
+| `lib/pastelTree.ts` | 파스텔 클레이 트리 모양·색 |
+| `lib/assets.ts` | KayKit 모델 불러오기, 색 입히기, 크기 맞추기, 썸네일 |
+| `lib/papers.ts` | 편지지 목록 (학생 아이디어의 "배열로 이미지 나열") |
+| `components/MalangDock.tsx` | 말랑 비서: 대사, 안내, 🧸 설정창 |
+| `lib/malang.ts` | 말랑 친구·꾸미기·미션 목록 |
+| `lib/malangBgm.ts` | 캐럴 배경음악 목록 |
+| `components/ShareSheet.tsx` | 링크·카톡·QR 공유창 |
+| `scripts/build-asset-manifest.mjs` | `public/models` 를 훑어서 모델 목록·한글 이름·분류 생성 |
 
 새 3D 모델(.gltf/.glb)은 `public/models/` 에 넣고 `npm run assets` (또는 `npm run dev`) 하면 자동으로 장식 목록에 나와요.
 
@@ -75,6 +116,11 @@ letters/{아이디}/{편지id}.json  편지 하나당 파일 하나 (동시에 �
 
 - "TreeScene.tsx에서 트리 꼭대기 별이 반짝반짝 크기가 커졌다 작아지게 해줘"
 - "눈송이를 하얀 점 말고 분홍색 하트 모양으로 바꿔줘"
-- "트리 주위를 KayKit 기차(train_locomotive)가 빙글빙글 돌게 해줘"
+- "MalangDock.tsx의 FUN 대사에 내가 만든 말 3개를 추가해줘"
+- "malang.ts에서 '편지 5통 받기' 미션을 하나 더 만들어줘"
 - "papers.ts에 '루돌프' 편지지를 하나 추가해줘"
-- "전구 색을 금색 한 가지로 바꾸고 더 천천히 깜빡이게 해줘"
+
+## 출처
+
+- 3D 모델: KayKit Holiday Bits (CC0)
+- 효과음·캐럴: `public/malang/CREDITS.txt` (Freesound CC0, Kenney CC0, 미 공군 군악대 공개 도메인 녹음)
