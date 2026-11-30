@@ -226,33 +226,70 @@ button, input, textarea, select { font: inherit; }
 .pal-tree i { display: block; height: 7px; border-radius: 6px; }
 .hero-logo { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 
-/* 말랑산타 집사 (화면 오른쪽 아래 고정) */
-.santa-companion {
-  position: absolute; z-index: 4; right: max(10px, env(safe-area-inset-right, 0px));
-  bottom: max(84px, calc(env(safe-area-inset-bottom, 0px) + 84px));
-  display: flex; flex-direction: column; align-items: flex-end; pointer-events: none;
+/* 말랑 친구 집사 (화면 오른쪽 아래 고정) — 그리는 판은 크지만 클릭은 통과해요 */
+.malang-dock {
+  position: absolute; z-index: 4; right: max(6px, env(safe-area-inset-right, 0px));
+  bottom: max(84px, calc(env(safe-area-inset-bottom, 0px) + 84px)); pointer-events: none;
 }
-.santa-canvas { position: relative; width: 190px; height: 200px; pointer-events: auto; touch-action: none; }
-.santa-canvas canvas { display: block; }
-.santa-say {
-  pointer-events: auto; max-width: 230px; background: #fff; color: #3a2f52; border-radius: 16px; padding: 9px 12px;
-  font-family: var(--font-title); font-size: 15px; line-height: 1.4; box-shadow: 0 6px 18px rgba(0,0,0,.28);
-  margin-right: 30px; margin-bottom: -6px; position: relative; display: grid; gap: 8px; animation: fade .2s;
+.malang-dock.hidden { width: 40px; height: 40px; }
+.malang-stage { position: absolute; inset: 0; pointer-events: none; }
+.malang-dock .santa-say {
+  position: absolute; right: 8px; margin: 0; pointer-events: auto; max-width: 230px; background: #fff; color: #3a2f52;
+  border-radius: 16px; padding: 9px 12px; font-family: var(--font-title); font-size: 15px; line-height: 1.4;
+  box-shadow: 0 6px 18px rgba(0,0,0,.28); display: grid; gap: 8px; animation: fade .2s;
 }
-.santa-say::after { content: ""; position: absolute; right: 34px; bottom: -7px; border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
-.santa-say .btn { justify-self: start; font-size: 13px; padding: 6px 12px; }
-.santa-sound { pointer-events: auto; position: absolute; right: 4px; bottom: 6px; border: 0; background: rgba(255,255,255,.22); color: #fff; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 13px; }
+.malang-dock .santa-say.line { font-size: 16px; padding: 7px 12px; }
+.malang-dock .santa-say::after { content: ""; position: absolute; right: 34px; bottom: -7px; border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.malang-dock .santa-say .btn { justify-self: start; font-size: 13px; padding: 6px 12px; }
+.malang-gear {
+  pointer-events: auto; position: absolute; right: 0; bottom: 0; width: 34px; height: 34px; border-radius: 50%;
+  border: 0; background: rgba(255,255,255,.9); box-shadow: 0 3px 10px rgba(0,0,0,.25); font-size: 17px; cursor: pointer;
+}
+.malang-gear:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
+.malang-panel {
+  pointer-events: auto; position: absolute; right: 0; bottom: 44px; width: min(300px, calc(100vw - 24px));
+  background: #fff; color: #3a2f52; border-radius: 18px; padding: 12px 14px 14px; box-shadow: 0 12px 32px rgba(0,0,0,.35);
+  display: grid; gap: 8px; animation: fade .15s; max-height: min(70vh, 560px); overflow: auto;
+}
+.mp-head { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-title); font-size: 17px; }
+.mp-x { border: 0; background: #f1edf5; color: #3a2f52; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; }
+.mp-label { font-size: 12px; color: #7d7290; margin-top: 2px; }
+.mp-friends { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.mp-friend { border: 2px solid transparent; background: #f6f2f9; border-radius: 12px; padding: 3px; cursor: pointer; }
+.mp-friend img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
+.mp-friend.on { border-color: #e2607a; background: #fde9ee; }
+.mp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-chip { border: 1px solid #e6dff0; background: #f6f2f9; color: #3a2f52; border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 13px; cursor: pointer; }
+.mp-chip.on { background: #e2607a; border-color: #e2607a; color: #fff; }
+.mp-friend:focus-visible, .mp-chip:focus-visible, .mp-x:focus-visible { outline: 3px solid #e2607a; outline-offset: 2px; }
+.mp-note { font-size: 12px; color: #7d7290; }
+.mp-play { text-align: center; text-decoration: none; margin-top: 4px; }
 @media (max-width: 600px) {
-  .santa-canvas { width: 132px; height: 140px; }
-  .santa-say { max-width: 190px; font-size: 14px; margin-right: 18px; }
+  .malang-dock .santa-say { max-width: 200px; font-size: 14px; }
 }
 
-/* 꾸미기: 말랑 친구 고르기 */
-.malang-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 10px; }
-.malang-pick { display: grid; justify-items: center; gap: 2px; padding: 6px 4px 8px; border-radius: 14px; border: 2px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
-.malang-pick img { width: 100%; max-width: 72px; aspect-ratio: 1; object-fit: contain; }
-.malang-pick.on { border-color: #ffd34d; background: rgba(255,211,77,.14); }
-.malang-pick:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
-.malang-accs { display: flex; flex-wrap: wrap; gap: 6px; }
-.malang-accs .chip { border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-.malang-accs .chip.on { background: #ffd34d; border-color: #ffd34d; color: #3a2f52; }
+/* 말랑 놀이터 (/malang) */
+.malang-play { min-height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 12px max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-bottom, 0px)); max-width: 900px; margin: 0 auto; }
+.mpl-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mpl-top h1 { font-family: var(--font-title); font-size: clamp(22px, 5vw, 30px); margin: 0; }
+.mpl-count { background: rgba(255,255,255,.12); padding: 5px 12px; border-radius: 999px; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mpl-stage { position: relative; border-radius: 26px; overflow: hidden; min-height: 340px; height: min(62dvh, 560px); touch-action: none; user-select: none; -webkit-user-select: none; }
+.mpl-host { position: absolute; inset: 0; }
+.mpl-snow { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(2px 2px at 20% 30%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 70% 20%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 40% 70%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 85% 60%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 10% 80%, #fff 50%, transparent 51%); background-size: 260px 260px; animation: mpl-snow 9s linear infinite; opacity: .85; }
+@keyframes mpl-snow { to { background-position: 0 260px; } }
+@media (prefers-reduced-motion: reduce) { .mpl-snow { animation: none; } }
+.mpl-say { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); background: #fff; color: #3a2f52; padding: 7px 14px; border-radius: 16px; font-family: var(--font-title); font-size: 17px; box-shadow: 0 6px 16px rgba(0,0,0,.2); pointer-events: none; animation: fade .2s; }
+.mpl-tip { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); background: rgba(255,255,255,.85); color: #3a2f52; padding: 6px 14px; border-radius: 999px; font-size: 13px; white-space: nowrap; pointer-events: none; }
+.mpl-controls { display: grid; gap: 6px; }
+.mpl-label { font-size: 13px; opacity: .75; margin-top: 4px; }
+.mpl-friends { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 520px) { .mpl-friends { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.mpl-friend { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: 14px; border: 2px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.mpl-friend img { width: 100%; max-width: 64px; aspect-ratio: 1; object-fit: contain; }
+.mpl-friend.on { border-color: #ffd34d; background: rgba(255,211,77,.16); }
+.mpl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mpl-chip { border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.mpl-chip.on { background: #ffd34d; border-color: #ffd34d; color: #3a2f52; }
+.mpl-friend:focus-visible, .mpl-chip:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
+.mpl-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+.mpl-msg { font-size: 13px; opacity: .85; }

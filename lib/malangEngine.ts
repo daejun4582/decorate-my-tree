@@ -3,24 +3,34 @@
 // - 쭉 늘리기: 잡은 곳 주변이 고무줄처럼 따라와요 (위로 갈수록 더 물러서 흐물흐물)
 // - 옆으로 밀기: 몸 전체가 미끄러졌다가 스르르 돌아와요 (위로 뜨지는 않아요)
 // - 놓기: 늘이거나 누른 만큼 '툭' 내려앉으며 젤리처럼 출렁여요
+//
+// 그리는 판은 넉넉하게 크고 클릭은 그대로 통과시켜요(뒤의 트리를 막지 않게).
+// 말랑이 몸 위를 누를 때만 잡고, 잡은 뒤에는 화면 어디서 손을 떼도 놓아져요.
 import { malangSound } from "./malangSound";
 
 type Node = { u: number; v: number; x: number; y: number; vx: number; vy: number };
-type Touch = { u: number; v: number; sx: number; sy: number; dx: number; dy: number; lx: number; ly: number; time: number };
+type Touch = { u: number; v: number; sx: number; sy: number; dx: number; dy: number; lx: number; ly: number; time: number; stretched: boolean };
 
 export type MalangEngine = {
   setArt(url: string, bottomV: number, keepMotion?: boolean): Promise<void>;
+  /** 말랑이 너비(px). corner 모드에서 써요 */
+  setSize(px: number): void;
   /** 반가워서 출렁 (새 편지가 왔을 때 등) */
   bounce(amount?: number): void;
+  /** 그림 판 기준 말랑이 머리 꼭대기 높이(아래에서 px) — 말풍선 자리 */
+  headHeight(): number;
   destroy(): void;
 };
 
 export type MalangOptions = {
+  /** corner = 판의 오른쪽 아래에 서 있어요 / center = 판 가운데 크게 */
+  anchor?: "corner" | "center";
+  size?: number;
+  onGrab?: () => void;
+  /** 한 번 잡은 동안 많이 늘였을 때 한 번 */
+  onStretch?: () => void;
   /** 놓았을 때. moved = 끌었는지 (안 끌었으면 '톡' 누른 것) */
   onRelease?: (moved: boolean) => void;
-  /** 그림 안에서 캐릭터가 차지하는 너비 비율 */
-  fill?: number;
-  /** 말랑함·탄성 (0~1) */
   soft?: number;
   elastic?: number;
 };
@@ -31,12 +41,14 @@ const FRAG = "precision mediump float;uniform sampler2D s;varying vec2 vt;void m
 
 export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}): MalangEngine {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const soft = opts.soft ?? 0.92, elastic = opts.elastic ?? 0.78, fill = opts.fill ?? 0.72;
+  const soft = opts.soft ?? 0.92, elastic = opts.elastic ?? 0.78, anchor = opts.anchor ?? "corner";
+  let sizePx = opts.size ?? 150;
 
-  // 바닥 그림자(2D) 위에 캐릭터(WebGL)
   const shadowCv = document.createElement("canvas"), cv = document.createElement("canvas");
-  for (const c of [shadowCv, cv]) { c.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block"; host.appendChild(c); }
-  cv.style.touchAction = "none";
+  for (const c of [shadowCv, cv]) {
+    c.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none";
+    host.appendChild(c);
+  }
   const sctx = shadowCv.getContext("2d")!;
 
   let W = 0, H = 0, dpr = 1, S = 100, T = 100, cx = 0, baseY = 0, floorY = 0;
@@ -45,7 +57,7 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) nodes.push({ u: i / N, v: j / N, x: 0, y: 0, vx: 0, vy: 0 });
   const body = { x: 0, vx: 0 };
   const touches = new Map<number, Touch>();
-  let impact = 0, rub = 0;
+  let impact = 0, rub = 0, hovering = false;
 
   // ── WebGL ──
   const glOpts = { alpha: true, premultipliedAlpha: true, antialias: true };
@@ -71,8 +83,7 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
     idxCount = idx.length;
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
-  // WebGL이 없으면 2D로 삼각형마다 잘라 붙여요
-  const ctx2d = gl ? null : cv.getContext("2d");
+  const ctx2d = gl ? null : cv.getContext("2d"); // WebGL이 없으면 2D로 삼각형마다 잘라 붙여요
   let artImg: HTMLImageElement | null = null;
 
   function layout() {
@@ -80,11 +91,17 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
     W = r.width || host.clientWidth; H = r.height || host.clientHeight;
     dpr = Math.min(window.devicePixelRatio || 1, 3);
     for (const c of [shadowCv, cv]) { c.width = Math.max(1, Math.round(W * dpr)); c.height = Math.max(1, Math.round(H * dpr)); }
-    S = Math.min(W * fill, H * 0.8 * (TW / TH)); T = S * (TH / TW);
-    floorY = H * 0.94; cx = W / 2; baseY = floorY - T * bottomV;
+    if (anchor === "center") {
+      S = Math.min(W * 0.62, H * 0.74 * (TW / TH), 560); T = S * (TH / TW);
+      floorY = H * 0.88; cx = W / 2;
+    } else {
+      S = Math.min(sizePx, W * 0.9); T = S * (TH / TW);
+      floorY = H - 6; cx = W - S * 0.5 - 4;
+    }
+    baseY = floorY - T * bottomV;
     gl?.viewport(0, 0, cv.width, cv.height);
   }
-  const ro = new ResizeObserver(layout); ro.observe(cv);
+  const ro = new ResizeObserver(layout); ro.observe(host);
 
   async function setArt(url: string, bv: number, keepMotion = false) {
     const im = new Image(); im.decoding = "async"; im.src = url;
@@ -110,54 +127,79 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
     layout(); ready = true;
   }
 
-  // ── 만지기 ──
+  // ── 만지기: 창 전체에서 듣고, 말랑이 몸 위일 때만 잡아요 ──
   const local = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const material = (p: { x: number; y: number }) => ({ u: (p.x - cx - body.x) / S + 0.5, v: (p.y - baseY) / T });
   function opaque(uv: { u: number; v: number }) {
-    if (!alpha) return false;
+    if (!alpha || !ready) return false;
     for (const [du, dv] of [[0, 0], [0.04, 0], [-0.04, 0], [0, 0.04], [0, -0.04]]) {
       const x = Math.round((uv.u + du) * (TW - 1)), y = Math.round((uv.v + dv) * (TH - 1));
       if (x >= 0 && y >= 0 && x < TW && y < TH && alpha[(y * TW + x) * 4 + 3] > 40) return true;
     }
     return false;
   }
+  const visible = () => host.offsetParent !== null && getComputedStyle(host).visibility !== "hidden";
   const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p); } catch { /* 없음 */ } };
   const onDown = (e: PointerEvent) => {
+    if (!visible() || (e.pointerType === "mouse" && e.button !== 0)) return;
+    // 버튼·설정창 같은 다른 화면 요소 위를 누른 건 무시해요
+    const top = document.elementFromPoint(e.clientX, e.clientY);
+    if (top && top !== document.body && !host.contains(top) && top.closest("button, a, input, select, textarea, [role=dialog], .modal, .malang-panel")) return;
     const p = local(e), uv = material(p);
     if (!opaque(uv)) return;
     e.preventDefault(); e.stopPropagation();
-    try { cv.setPointerCapture(e.pointerId); } catch { /* 캡처가 안 돼도 계속 */ }
-    touches.set(e.pointerId, { u: uv.u, v: uv.v, sx: p.x, sy: p.y, dx: 0, dy: 0, lx: p.x, ly: p.y, time: performance.now() });
+    touches.set(e.pointerId, { u: uv.u, v: uv.v, sx: p.x, sy: p.y, dx: 0, dy: 0, lx: p.x, ly: p.y, time: performance.now(), stretched: false });
+    document.body.style.cursor = "grabbing";
     malangSound.press(); buzz(10);
+    opts.onGrab?.();
   };
   const onMove = (e: PointerEvent) => {
     const q = touches.get(e.pointerId);
-    if (!q) { cv.style.cursor = opaque(material(local(e))) ? "grab" : "default"; return; }
+    if (!q) {
+      // 마우스를 말랑이 위에 올리면 '잡을 수 있어요' 손 모양
+      if (e.pointerType === "mouse" && !touches.size) {
+        const h = visible() && opaque(material(local(e)));
+        if (h !== hovering) { hovering = h; document.body.style.cursor = h ? "grab" : ""; }
+      }
+      return;
+    }
+    e.preventDefault(); e.stopPropagation();
     const p = local(e), step = Math.hypot(p.x - q.lx, p.y - q.ly);
     q.dx = p.x - q.sx; q.dy = p.y - q.sy; q.lx = p.x; q.ly = p.y;
-    if (Math.hypot(q.dx, q.dy) < 40 && step > 2) rub = Math.min(1, rub + step * 0.015); // 문지르면 부르르
-    if (step > 2) malangSound.squish(Math.min(1, Math.hypot(q.dx, q.dy) / 120));
-    cv.style.cursor = "grabbing";
+    const dist = Math.hypot(q.dx, q.dy);
+    if (dist < 40 && step > 2) rub = Math.min(1, rub + step * 0.015); // 문지르면 부르르
+    if (step > 2) malangSound.squish(Math.min(1, dist / (S * 0.8)));
+    if (!q.stretched && dist > S * 0.45) { q.stretched = true; opts.onStretch?.(); }
   };
   const onUp = (e: PointerEvent) => {
     const q = touches.get(e.pointerId); if (!q) return;
     touches.delete(e.pointerId);
-    const held = Math.min(1, (performance.now() - q.time) / 650), dist = Math.hypot(q.dx, q.dy), pulled = Math.min(1, dist / 120);
+    e.stopPropagation();
+    const held = Math.min(1, (performance.now() - q.time) / 650), dist = Math.hypot(q.dx, q.dy), pulled = Math.min(1, dist / (S * 0.8));
     impact = Math.max(impact, 0.03 + 0.07 * Math.max(pulled, held * 0.6));
     malangSound.release(pulled); buzz([6, 20, 10]);
-    cv.style.cursor = "grab";
+    if (!touches.size) { document.body.style.cursor = ""; hovering = false; }
     opts.onRelease?.(dist > 6);
   };
-  cv.addEventListener("pointerdown", onDown);
-  cv.addEventListener("pointermove", onMove);
-  cv.addEventListener("pointerup", onUp);
-  cv.addEventListener("pointercancel", onUp);
+  // 잡은 상태에서 손가락이 화면 밖으로 나가거나 창이 바뀌어도 놓아지게
+  const releaseAll = () => {
+    if (!touches.size) return;
+    for (const id of [...touches.keys()]) onUp(new PointerEvent("pointerup", { pointerId: id }));
+  };
+  window.addEventListener("pointerdown", onDown, { capture: true });
+  window.addEventListener("pointermove", onMove, { capture: true, passive: false });
+  window.addEventListener("pointerup", onUp, { capture: true });
+  window.addEventListener("pointercancel", onUp, { capture: true });
+  window.addEventListener("blur", releaseAll);
+  // 잡은 채로 끄는 동안 페이지가 스크롤되거나 트리가 돌지 않게
+  const blockTouch = (e: TouchEvent) => { if (touches.size) e.preventDefault(); };
+  window.addEventListener("touchmove", blockTouch, { passive: false });
 
   // ── 물리 (1 = 1/60초) ──
   function simulate(rate: number, now: number) {
     const list = [...touches.values()];
     let tx = 0;
-    if (list.length) { for (const p of list) tx += p.dx * 0.28; tx = Math.max(-W * 0.2, Math.min(W * 0.2, tx / list.length)); }
+    if (list.length) { for (const p of list) tx += p.dx * 0.28; tx = Math.max(-S * 0.6, Math.min(S * 0.6, tx / list.length)); }
     body.vx += (tx - body.x) * (list.length ? 0.08 : 0.03) * rate;
     body.vx *= Math.pow(list.length ? 0.74 : 0.88, rate);
     body.x += body.vx * rate;
@@ -166,13 +208,13 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
     const damp = calm ? 0.65 : Math.min(0.93, 0.8 + elastic * 0.12);
     for (const n of nodes) {
       let ox = (n.u - 0.5) * S * impact, oy = (bottomV + 0.03 - n.v) * T * impact;
-      const tr = rub * (calm ? 1 : 3.5) * Math.sin(now * 0.06 + n.v * 8);
+      const tr = rub * (calm ? 1 : 3.5) * (S / 150) * Math.sin(now * 0.06 + n.v * 8);
       ox += tr; oy += tr * 0.4;
       for (const p of list) {
         const du = n.u - p.u, dv = n.v - p.v, d2 = du * du + dv * dv;
         const near = Math.exp(-d2 * 7);
         const held = Math.min(1, (now - p.time) / 650);
-        const drag = Math.min(1, Math.hypot(p.dx, p.dy) / 30);
+        const drag = Math.min(1, Math.hypot(p.dx, p.dy) / (S * 0.25));
         const press = (0.05 + 0.12 * held) * (1 - drag * 0.75) * soft;
         const gain = 0.7 + soft * 0.6, ex = p.dx - tx, ey = p.dy;
         ox += (ex / (1 + Math.abs(ex) / (S * 0.9))) * near * gain;
@@ -191,12 +233,11 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
   const py = (n: Node) => Math.min(floorY + 2, baseY + n.v * T + n.y);
 
   function draw() {
-    // 바닥 그림자
     sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, shadowCv.width, shadowCv.height);
     sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     sctx.save(); sctx.translate(cx + body.x * 0.85, floorY); sctx.scale(1, 0.16);
     const gr = sctx.createRadialGradient(0, 0, 2, 0, 0, S * 0.4);
-    gr.addColorStop(0, "rgba(10,10,30,.32)"); gr.addColorStop(1, "rgba(10,10,30,0)");
+    gr.addColorStop(0, "rgba(10,10,30,.3)"); gr.addColorStop(1, "rgba(10,10,30,0)");
     sctx.fillStyle = gr; sctx.beginPath(); sctx.arc(0, 0, S * 0.4, 0, Math.PI * 2); sctx.fill(); sctx.restore();
 
     if (gl && tex) {
@@ -243,12 +284,19 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
 
   return {
     setArt,
+    setSize(px) { sizePx = px; layout(); },
     bounce(amount = 0.14) { impact = Math.max(impact, amount); },
+    headHeight() { return H - (baseY + T * 0.04); },
     destroy() {
       dead = true;
       cancelAnimationFrame(raf); ro.disconnect();
-      cv.removeEventListener("pointerdown", onDown); cv.removeEventListener("pointermove", onMove);
-      cv.removeEventListener("pointerup", onUp); cv.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("pointerdown", onDown, { capture: true });
+      window.removeEventListener("pointermove", onMove, { capture: true });
+      window.removeEventListener("pointerup", onUp, { capture: true });
+      window.removeEventListener("pointercancel", onUp, { capture: true });
+      window.removeEventListener("blur", releaseAll);
+      window.removeEventListener("touchmove", blockTouch);
+      if (touches.size || hovering) document.body.style.cursor = "";
       if (gl) { if (tex) gl.deleteTexture(tex); (gl.getExtension("WEBGL_lose_context") as { loseContext(): void } | null)?.loseContext(); }
       shadowCv.remove(); cv.remove();
     },
