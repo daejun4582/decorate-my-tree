@@ -154,6 +154,15 @@ export default function SantaCompanion(props: Props) {
       drag = null;
       renderer.domElement.style.cursor = "grab";
     };
+    // 화면 어디서든 커서를 움직이면 눈이 따라봐요
+    const onWindowMove = (e: PointerEvent) => {
+      const r = host.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height * 0.35;
+      santa.lookAt((e.clientX - cx) / (window.innerWidth * 0.45), -(e.clientY - cy) / (window.innerHeight * 0.45));
+    };
+    const onWindowDown = () => santa.poke();
+    window.addEventListener("pointermove", onWindowMove);
+    window.addEventListener("pointerdown", onWindowDown);
     renderer.domElement.addEventListener("pointerdown", onDown);
     renderer.domElement.addEventListener("pointermove", onMove);
     renderer.domElement.addEventListener("pointerup", onUp);
@@ -172,6 +181,8 @@ export default function SantaCompanion(props: Props) {
     const hello = setTimeout(greet, 900);
     return () => {
       clearTimeout(hello);
+      window.removeEventListener("pointermove", onWindowMove);
+      window.removeEventListener("pointerdown", onWindowDown);
       renderer.setAnimationLoop(null);
       ro.disconnect();
       pmrem.dispose();

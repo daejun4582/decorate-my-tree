@@ -232,7 +232,7 @@ button, input, textarea, select { font: inherit; }
   bottom: max(84px, calc(env(safe-area-inset-bottom, 0px) + 84px));
   display: flex; flex-direction: column; align-items: flex-end; pointer-events: none;
 }
-.santa-canvas { width: 150px; height: 170px; pointer-events: auto; touch-action: none; }
+.santa-canvas { width: 170px; height: 195px; pointer-events: auto; touch-action: none; }
 .santa-canvas canvas { display: block; }
 .santa-say {
   pointer-events: auto; max-width: 230px; background: #fff; color: #3a2f52; border-radius: 16px; padding: 9px 12px;
