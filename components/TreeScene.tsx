@@ -9,6 +9,7 @@ import {
   PASTEL_TREE_KEY, usesOwnStar, wasTried,
 } from "@/lib/assets";
 import { buildPastelTree } from "@/lib/pastelTree";
+import { createMalangSanta, type MalangSanta } from "@/lib/malangSanta";
 import { getTheme } from "@/lib/themes";
 import { buildBackdrop, glowSprite, softDot } from "@/lib/backdrop";
 import { letterSize, type Decoration, type PublicLetter, type TreeConfig } from "@/lib/types";
@@ -134,6 +135,14 @@ export default function TreeScene(props: Props) {
     let fireLevel = 8;
     let selBox: THREE.BoxHelper | null = null;
     let backdropUpdate: (t: number) => void = () => {};
+    // 말랑산타 (보기 화면에서 만지면 반응)
+    let santa: MalangSanta | null = null;
+    let prevLetterCount = -1;
+    const reduceMotion = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const bubble = document.createElement("div");
+    bubble.className = "santa-bubble";
+    host.appendChild(bubble);
+    let santaDrag: { y: number; moved: boolean; id: number } | null = null;
     let decoObjs = new Map<string, THREE.Object3D>();
 
     const clock = new THREE.Clock();
@@ -319,6 +328,19 @@ export default function TreeScene(props: Props) {
         pop(holder, "letter-" + l.id);
       });
 
+      // ── 말랑산타: 트리 오른쪽 앞 바닥 ──
+      santa = null;
+      if (tree.mascot) {
+        santa = createMalangSanta(reduceMotion);
+        santa.group.position.set(2.0, 0.02, 0.85);
+        santa.group.rotation.y = -0.45;
+        santa.group.scale.setScalar(0.62);
+        content.add(santa.group);
+        // 새 편지가 오면 깡총!
+        if (prevLetterCount >= 0 && letters.length > prevLetterCount) santa.hop("편지 왔어요! 💌");
+      }
+      prevLetterCount = letters.length;
+
       if (tree.snow) {
         const n = 500;
         const arr = new Float32Array(n * 3);
@@ -349,13 +371,36 @@ export default function TreeScene(props: Props) {
       ray.setFromCamera(ndc, camera);
       return ray.intersectObjects(content.children, true);
     };
-    const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY });
+    const onDown = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY };
+      if (propsRef.current.mode !== "view" || !santa) return;
+      // 카메라에서 가장 가까운 것이 말랑산타일 때만 (앞에 편지 장식이 있으면 편지가 먼저)
+      const first = pick(e).find((x) => x.object.userData.letter || x.object.userData.santa);
+      if (first?.object.userData.santa) {
+        santaDrag = { y: e.clientY, moved: false, id: e.pointerId };
+        controls.enabled = false;
+        santa.dragStart();
+        santa.pressStart();
+        renderer.domElement.setPointerCapture(e.pointerId);
+      }
+    };
     const onUp = (e: PointerEvent) => {
+      if (santaDrag && santa) {
+        santa.pressEnd();
+        santa.dragEnd(santaDrag.moved);
+        if (!santaDrag.moved) santa.tap();
+        try { renderer.domElement.releasePointerCapture(santaDrag.id); } catch { /* 이미 풀림 */ }
+        santaDrag = null;
+        controls.enabled = true;
+        down = null;
+        return;
+      }
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
       down = null;
       const p = propsRef.current;
       const hits = pick(e);
-      const letterHit = hits.find((x) => x.object.userData.letter);
+      const firstHit = hits.find((x) => x.object.userData.letter || x.object.userData.santa);
+      const letterHit = firstHit?.object.userData.letter ? firstHit : undefined;
       if (letterHit && p.onLetterClick) return p.onLetterClick(letterHit.object.userData.letter);
       if (p.mode !== "edit" || !p.tool) return;
       if (p.tool === "erase") {
@@ -425,8 +470,20 @@ export default function TreeScene(props: Props) {
     const onMove = (e: PointerEvent) => {
       const p = propsRef.current;
       if (p.mode === "view") {
+        if (santaDrag && santa) {
+          const dy = e.clientY - santaDrag.y;
+          if (Math.abs(dy) > 8) santaDrag.moved = true;
+          santa.dragMove(dy);
+          return;
+        }
         if (e.buttons) return;
-        const hit = pick(e).find((x) => x.object.userData.letter);
+        const first = pick(e).find((x) => x.object.userData.letter || x.object.userData.santa);
+        if (first?.object.userData.santa) {
+          hovered = null;
+          renderer.domElement.style.cursor = "pointer";
+          return;
+        }
+        const hit = first?.object.userData.letter ? first : undefined;
         let o: THREE.Object3D | null = hit?.object ?? null;
         while (o && !letterObjs.includes(o)) o = o.parent;
         hovered = o;
@@ -468,8 +525,11 @@ export default function TreeScene(props: Props) {
     resize();
     if (host.clientWidth < 600) camera.position.set(0, 3.4, 10.5); // 폰에서는 조금 멀리
 
+    let lastT = 0;
     renderer.setAnimationLoop(() => {
       const t = clock.getElapsedTime();
+      const dtFrame = t - lastT;
+      lastT = t;
       for (const b of bulbs) b.m.emissiveIntensity = 0.6 + Math.max(0, Math.sin(t * 3 + b.phase)) * 2;
       // 뿅! (살짝 튕기며 커지기)
       popObjs = popObjs.filter((o) => {
@@ -493,6 +553,16 @@ export default function TreeScene(props: Props) {
       }
       if (selBox) selBox.update();
       backdropUpdate(t);
+      if (santa) {
+        santa.update(dtFrame, t);
+        const line = santa.line();
+        if (line) {
+          const v = santa.bubbleAnchor().project(camera);
+          bubble.textContent = line;
+          bubble.style.transform = `translate(-50%, -100%) translate(${((v.x + 1) / 2) * host.clientWidth}px, ${((1 - v.y) / 2) * host.clientHeight}px)`;
+          bubble.style.opacity = "1";
+        } else bubble.style.opacity = "0";
+      } else bubble.style.opacity = "0";
       glow.intensity = THREE.MathUtils.lerp(glow.intensity, hovered ? 4 : 0, 0.2);
       if (hovered) {
         glow.position.copy(hovered.position).add(new THREE.Vector3(0, 0.1, 0).addScaledVector(hovered.position.clone().setY(0).normalize(), 0.4));
@@ -527,6 +597,7 @@ export default function TreeScene(props: Props) {
       host.removeChild(renderer.domElement);
       api.current = null;
       label.remove();
+      bubble.remove();
     };
   }, []);
 

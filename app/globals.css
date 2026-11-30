@@ -225,3 +225,12 @@ button, input, textarea, select { font: inherit; }
 .pal-tree { display: grid; justify-items: center; gap: 1px; }
 .pal-tree i { display: block; height: 7px; border-radius: 6px; }
 .hero-logo { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+
+/* 말랑산타 말풍선 */
+.santa-bubble {
+  position: absolute; left: 0; top: 0; pointer-events: none; z-index: 3; opacity: 0;
+  background: #fff; color: #3a2f52; padding: 7px 12px; border-radius: 16px; white-space: nowrap;
+  font-family: var(--font-title); font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.25); transition: opacity .2s;
+}
+.santa-bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.santa-mute { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); bottom: max(86px, calc(env(safe-area-inset-bottom, 0px) + 86px)); z-index: 3; border: 0; border-radius: 999px; background: rgba(255,255,255,.18); color: #fff; padding: 8px 12px; font-size: 13px; cursor: pointer; }

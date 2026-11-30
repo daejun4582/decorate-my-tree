@@ -239,6 +239,7 @@ export default function EditPage() {
             <div className="row"><label><input className="switch" type="checkbox" checked={tree.pastelBase} onChange={(e) => update({ pastelBase: e.target.checked })} /> 눈 구름 받침 <span className="note" style={{ margin: 0 }}>(끄면 나무 밑동이 보여요)</span></label></div>
           )}
           <div className="row"><label><input className="switch" type="checkbox" checked={tree.snow} onChange={(e) => update({ snow: e.target.checked })} /> 눈 내리기</label></div>
+          <div className="row"><label><input className="switch" type="checkbox" checked={tree.mascot} onChange={(e) => update({ mascot: e.target.checked })} /> ⛄ 말랑산타 <span className="note" style={{ margin: 0 }}>(친구들이 만지면 말랑말랑 반응해요)</span></label></div>
         </section>
 
         <section>
