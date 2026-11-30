@@ -2,7 +2,9 @@
 import { NextResponse } from "next/server";
 import { currentUsername, getUser } from "@/lib/auth";
 import { getMalang, malangCounts, updateMalang } from "@/lib/db";
-import { DEFAULT_ACC, isMalangAcc, isMalangFriend, malangUnlocked, type MalangAcc, type MalangFriend, type MalangMetrics } from "@/lib/malang";
+import { DEFAULT_ACC, MALANG_MISSIONS, isMalangAcc, isMalangFriend, malangUnlocked, type MalangAcc, type MalangFriend, type MalangMetrics } from "@/lib/malang";
+
+const UNLOCK_ALL = new Set((process.env.MALANG_UNLOCK_ALL ?? "").split(",").map((u) => u.trim().toLowerCase()).filter(Boolean));
 
 /** 사용자가 직접 '없음'을 골랐을 때 저장하는 값 (DB 기본값 "plain" 과 구분해요) */
 const ACC_NONE = "none";
@@ -13,6 +15,8 @@ async function state(username: string, hasTree: boolean) {
     signup: 1, tree: hasTree ? 1 : 0, shared: m.shared ? 1 : 0,
     wrote: c.wrote, received: c.received, saved: c.saved, invited: c.invited, squish: m.squish,
   };
+  // 운영자가 열어 준 계정: 환경 변수 MALANG_UNLOCK_ALL="아이디1,아이디2" 에 있으면 미션을 모두 끝낸 걸로 쳐요
+  if (UNLOCK_ALL.has(username)) for (const ms of MALANG_MISSIONS) metrics[ms.metric] = Math.max(metrics[ms.metric], ms.goal);
   const { friends, accs } = malangUnlocked(metrics);
   // 고른 게 (예전 기록이라) 잠겨 있으면 열린 것으로
   const friend: MalangFriend = isMalangFriend(m.friend) && friends.has(m.friend) ? m.friend : "mochi";
