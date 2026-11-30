@@ -112,6 +112,8 @@ export default function TreePage() {
           letterCount={letters.length}
           canRead={canRead}
           dday={dd}
+          friend={tree.mascotFriend}
+          acc={tree.mascotAcc}
           onWrite={() => setWriting(true)}
           onShare={share}
         />

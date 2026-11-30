@@ -1,0 +1,19 @@
+Freesound CC0 (public domain) sources:
+539188  Freesound - Squishy toy sound.wav by Rosa-Orenes256  https://freesound.org/people/Rosa-Orenes256/sounds/539188/
+853531  Freesound - Object, misc, squishy, liquid, suction, movement by Oldome  https://freesound.org/people/Oldome/sounds/853531/
+448641  Freesound - Squish.wav by SaxOman7  https://freesound.org/people/SaxOman7/sounds/448641/
+833469  Freesound - Flarp, Goopy Toy Squishing by marlonnnnnn  https://freesound.org/people/marlonnnnnn/sounds/833469/
+666969  Freesound - Squeezing a Slime Ball by niittymaa  https://freesound.org/people/niittymaa/sounds/666969/
+794270  Freesound - Slime stretching and squeezing by greenlinker  https://freesound.org/people/greenlinker/sounds/794270/
+587848  Freesound - Guck, Slime, slippery Jelly slowly kneading squeezing with  https://freesound.org/people/breiti/sounds/587848/
+369728  Freesound - Slime.wav by joedl  https://freesound.org/people/joedl/sounds/369728/
+217760  Freesound - cccrack.wav by Reitanna  https://freesound.org/people/Reitanna/sounds/217760/
+214675  Freesound - Bubble wrap by Macif  https://freesound.org/people/Macif/sounds/214675/
+813195  Freesound - popping by CoolGuy198  https://freesound.org/people/CoolGuy198/sounds/813195/
+344698  Freesound - Bubblewrap_pop_plastic.wav by Jamitch2  https://freesound.org/people/Jamitch2/sounds/344698/
+348238  Freesound - MECH-KEYBOARD-02.wav by newagesoup  https://freesound.org/people/newagesoup/sounds/348238/
+537978  Freesound - mechanical-keyboard.WAV by rellable  https://freesound.org/people/rellable/sounds/537978/
+412926  Freesound - Mechanical keyboard clicking. Different keys (4) by humi74  https://freesound.org/people/humi74/sounds/412926/
+245716  Freesound - Keyboard_Click.wav by Feedbackdesignz  https://freesound.org/people/Feedbackdesignz/sounds/245716/
+Kenney Interface Sounds (CC0) - www.kenney.nl : ui_drop_002
+Character art: AI-generated for this project, upscaled with Real-ESRGAN (BSD-3-Clause)

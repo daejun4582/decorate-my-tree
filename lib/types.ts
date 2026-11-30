@@ -1,5 +1,6 @@
 // 트리 / 편지 데이터 모양 (서버와 브라우저가 같이 씁니다)
 import { ROOM_THEMES } from "./themes";
+import { isMalangAcc, isMalangFriend, type MalangAcc, type MalangFriend } from "./malang";
 
 const ROOM_THEME_IDS = ROOM_THEMES.map((t) => t.id);
 
@@ -19,7 +20,9 @@ export type TreeConfig = {
   treeColor: string; // KayKit 트리에선 흰색 = 원래 색, 다른 색 = 그 색을 곱해요
   pastelPalette: string; // 파스텔 클레이 트리 색 조합 (lib/pastelTree.ts)
   pastelBase: boolean; // 파스텔 트리 아래 눈 구름 받침 (끄면 나무 밑동이 보여요)
-  mascot: boolean; // 말랑산타 보이기
+  mascot: boolean; // 말랑 친구 보이기
+  mascotFriend: MalangFriend; // 어떤 말랑 친구 (lib/malang.ts)
+  mascotAcc: MalangAcc; // 꾸미기 (없음 / 산타 모자 / 목도리 / 루돌프 뿔)
   trunkColor: string;
   treeHeight: number; // 0.7 ~ 1.4
   treeWidth: number; // 0.7 ~ 1.4
@@ -53,6 +56,8 @@ export const DEFAULT_TREE: TreeConfig = {
   pastelPalette: "lavender",
   pastelBase: true,
   mascot: true,
+  mascotFriend: "mochi",
+  mascotAcc: "hat",
   trunkColor: "#7a4a2a",
   treeHeight: 1,
   treeWidth: 1,
@@ -81,6 +86,8 @@ export function sanitizeTree(input: unknown): TreeConfig {
     treeColor: color(t.treeColor, d.treeColor),
     pastelBase: t.pastelBase !== false,
     mascot: t.mascot !== false,
+    mascotFriend: isMalangFriend(t.mascotFriend) ? t.mascotFriend : d.mascotFriend,
+    mascotAcc: isMalangAcc(t.mascotAcc) ? t.mascotAcc : d.mascotAcc,
     pastelPalette: typeof t.pastelPalette === "string" && /^[a-z]{1,20}$/.test(t.pastelPalette) ? t.pastelPalette : d.pastelPalette,
     trunkColor: color(t.trunkColor, d.trunkColor),
     treeHeight: clamp(t.treeHeight, 0.7, 1.4, 1),

@@ -232,7 +232,7 @@ button, input, textarea, select { font: inherit; }
   bottom: max(84px, calc(env(safe-area-inset-bottom, 0px) + 84px));
   display: flex; flex-direction: column; align-items: flex-end; pointer-events: none;
 }
-.santa-canvas { width: 170px; height: 195px; pointer-events: auto; touch-action: none; }
+.santa-canvas { position: relative; width: 190px; height: 200px; pointer-events: auto; touch-action: none; }
 .santa-canvas canvas { display: block; }
 .santa-say {
   pointer-events: auto; max-width: 230px; background: #fff; color: #3a2f52; border-radius: 16px; padding: 9px 12px;
@@ -243,6 +243,16 @@ button, input, textarea, select { font: inherit; }
 .santa-say .btn { justify-self: start; font-size: 13px; padding: 6px 12px; }
 .santa-sound { pointer-events: auto; position: absolute; right: 4px; bottom: 6px; border: 0; background: rgba(255,255,255,.22); color: #fff; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 13px; }
 @media (max-width: 600px) {
-  .santa-canvas { width: 110px; height: 128px; }
+  .santa-canvas { width: 132px; height: 140px; }
   .santa-say { max-width: 190px; font-size: 14px; margin-right: 18px; }
 }
+
+/* 꾸미기: 말랑 친구 고르기 */
+.malang-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 10px; }
+.malang-pick { display: grid; justify-items: center; gap: 2px; padding: 6px 4px 8px; border-radius: 14px; border: 2px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.malang-pick img { width: 100%; max-width: 72px; aspect-ratio: 1; object-fit: contain; }
+.malang-pick.on { border-color: #ffd34d; background: rgba(255,211,77,.14); }
+.malang-pick:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
+.malang-accs { display: flex; flex-wrap: wrap; gap: 6px; }
+.malang-accs .chip { border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.malang-accs .chip.on { background: #ffd34d; border-color: #ffd34d; color: #3a2f52; }

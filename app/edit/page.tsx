@@ -1,6 +1,8 @@
 "use client";
 // 트리 꾸미기 화면 — 회원가입 후 첫 로그인 때 여기로 와요
 import { useRouter } from "next/navigation";
+import { MALANG_ACCS, MALANG_FRIENDS, malangArt } from "@/lib/malang";
+import { malangSound } from "@/lib/malangSound";
 import { useEffect, useState } from "react";
 import TreeScene, { type Tool } from "@/components/TreeScene";
 import ModelThumb from "@/components/ModelThumb";
@@ -239,7 +241,33 @@ export default function EditPage() {
             <div className="row"><label><input className="switch" type="checkbox" checked={tree.pastelBase} onChange={(e) => update({ pastelBase: e.target.checked })} /> 눈 구름 받침 <span className="note" style={{ margin: 0 }}>(끄면 나무 밑동이 보여요)</span></label></div>
           )}
           <div className="row"><label><input className="switch" type="checkbox" checked={tree.snow} onChange={(e) => update({ snow: e.target.checked })} /> 눈 내리기</label></div>
-          <div className="row"><label><input className="switch" type="checkbox" checked={tree.mascot} onChange={(e) => update({ mascot: e.target.checked })} /> ⛄ 말랑산타 <span className="note" style={{ margin: 0 }}>(화면 구석에서 인사하고 안내해요, 잡아당기면 말랑!)</span></label></div>
+        </section>
+
+        <section>
+          <h3>🧸 말랑 친구</h3>
+          <div className="row"><label><input className="switch" type="checkbox" checked={tree.mascot} onChange={(e) => update({ mascot: e.target.checked })} /> 화면 구석에 보이기 <span className="note" style={{ margin: 0 }}>(인사하고 안내해요, 꾹 누르면 말랑!)</span></label></div>
+          {tree.mascot && (
+            <>
+              <div className="malang-grid" role="radiogroup" aria-label="말랑 친구 고르기">
+                {MALANG_FRIENDS.map((f) => (
+                  <button key={f.id} type="button" role="radio" aria-checked={tree.mascotFriend === f.id}
+                    className={`malang-pick ${tree.mascotFriend === f.id ? "on" : ""}`} onClick={() => { update({ mascotFriend: f.id }); malangSound.ui(); }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={malangArt(f.id, tree.mascotAcc)} alt="" />
+                    <span>{f.name}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="malang-accs" role="radiogroup" aria-label="꾸미기">
+                {MALANG_ACCS.map((a) => (
+                  <button key={a.id} type="button" role="radio" aria-checked={tree.mascotAcc === a.id}
+                    className={`chip ${tree.mascotAcc === a.id ? "on" : ""}`} onClick={() => { update({ mascotAcc: a.id }); malangSound.ui(); }}>
+                    {a.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </section>
 
         <section>
