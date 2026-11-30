@@ -240,9 +240,12 @@ button, input, textarea, select { font: inherit; }
   border-radius: 16px; padding: 9px 12px; font-family: var(--font-title); font-size: 15px; line-height: 1.4;
   box-shadow: 0 6px 18px rgba(0,0,0,.28); display: grid; gap: 8px; animation: fade .2s;
 }
-.malang-dock .santa-say { min-width: 120px; }
 .malang-dock .santa-say.line { font-size: 16px; padding: 8px 14px; text-align: center; }
-.malang-dock .santa-say::after { content: ""; position: absolute; right: 26px; bottom: -7px; border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.malang-dock .santa-say::after { content: ""; position: absolute; right: var(--tail, 26px); bottom: -7px; border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.malang-dock .say-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.malang-dock .btn.ghost.dark { background: #f1edf5; color: #3a2f52; }
+/* 말랑이 안내가 짚는 칸 */
+.malang-spot { outline: 3px solid #ffd34d; outline-offset: 4px; border-radius: 14px; transition: outline-color .3s; }
 .malang-dock .santa-say .btn { justify-self: start; font-size: 13px; padding: 6px 12px; }
 .malang-gear {
   pointer-events: auto; position: absolute; right: 0; bottom: 0; width: 34px; height: 34px; border-radius: 50%;

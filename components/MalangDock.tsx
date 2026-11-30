@@ -50,6 +50,27 @@ function timeLines() {
   return ["저녁엔 따뜻한 코코아가 최고예요", "오늘 하루도 수고했어요!"];
 }
 
+// 트리 꾸미기 첫 안내: 말랑이가 화면의 칸을 하나씩 짚어 줘요 (sel = 짚을 칸의 제목 앞부분)
+const TOUR = [
+  { sel: "", text: "트리 꾸미기 시작! 제가 하나씩 알려 줄게요 🎄" },
+  { sel: "🌲 트리 고르기", text: "먼저 트리를 골라요. 파스텔 클레이 트리가 제일 말랑해요!" },
+  { sel: "🎨 트리 모양", text: "색 조합이랑 키·너비를 바꿔 봐요. 미리보기에 바로 보여요" },
+  { sel: "🌙 배경", text: "트리가 놓일 곳도 골라요. 눈 오는 밤 강력 추천!" },
+  { sel: "✨ 효과", text: "전구랑 눈 내리기를 켜면 반짝반짝해져요" },
+  { sel: "🎁 방 꾸미기", text: "트리 밑에 선물이랑 소품을 놓아요. 나무에 다는 장식은 친구들이 편지로 달아 줘요!" },
+  { sel: ".save-bar", text: "다 꾸몄으면 저장! 그다음 링크를 친구들에게 보내면 편지가 와요 💌" },
+];
+function spot(sel: string) {
+  document.querySelectorAll(".malang-spot").forEach((e) => e.classList.remove("malang-spot"));
+  if (!sel) return;
+  const el = sel.startsWith(".")
+    ? document.querySelector(sel)
+    : [...document.querySelectorAll("h3")].find((h) => h.textContent?.startsWith(sel))?.closest("section");
+  if (!el) return;
+  el.classList.add("malang-spot");
+  el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+}
+
 export default function MalangDock() {
   const pathname = usePathname() ?? "/";
   const tree = useMalangTree();
@@ -68,6 +89,8 @@ export default function MalangDock() {
   const [narrow, setNarrow] = useState(false);
   const [head, setHead] = useState(160);
   const [msg, setMsg] = useState("");
+  const [tour, setTour] = useState<number | null>(null);
+  const tourRef = useRef(tour); tourRef.current = tour;
   const timers = useRef<{ b?: ReturnType<typeof setTimeout>; l?: ReturnType<typeof setTimeout> }>({});
   const onPlayground = pathname.startsWith("/malang");
   const onTree = pathname.startsWith("/tree/");
@@ -148,6 +171,9 @@ export default function MalangDock() {
     if (ref && /^[a-z0-9_]{3,20}$/.test(ref)) local.set("malangRef", { u: ref, t: Date.now() });
     void load();
     setOpen(false);
+    if (tourRef.current !== null && pathname !== "/edit") { setTour(null); spot(""); }
+    if (pathname === "/edit" && !local.get("malangTourDone", false))
+      setTimeout(() => { if (location.pathname === "/edit" && document.querySelector("h3")) setTour(0); }, 1500); // 로그인 화면으로 넘어갔으면 시작 안 해요
     if (firstPage.current) { firstPage.current = false; return; }
     if (Math.random() < 0.35) setTimeout(() => say(contextLine(), 3), 700);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -167,7 +193,7 @@ export default function MalangDock() {
         const today = new Date().toDateString(), cnt = n.d === today ? n.n + 1 : 1;
         local.set("malangToday", { d: today, n: cnt });
         if (cnt === 10 || cnt === 50 || cnt === 100) { say(`오늘 ${cnt}번째 말랑이에요! 🎉`, 2.6); return; }
-        if (moved) return;
+        if (moved || tourRef.current !== null) return;
         const r = Math.random();
         if (r < 0.5) say(pick(FUN));
         else if (r < 0.85) say(contextLine(), 3);
@@ -204,6 +230,9 @@ export default function MalangDock() {
   }, [artKey, st.friend, st.acc]);
   useEffect(() => { const e = engineRef.current; if (!e) return; e.setSize(px); requestAnimationFrame(() => setHead(e.headHeight())); }, [px]);
 
+  useEffect(() => { if (tour !== null) spot(TOUR[tour].sel); }, [tour]);
+  const endTour = () => { setTour(null); spot(""); local.set("malangTourDone", true); };
+
   // 트리 화면에서 새 편지가 오면 출렁
   const prevLetters = useRef<number | null>(null);
   useEffect(() => {
@@ -230,7 +259,9 @@ export default function MalangDock() {
       </div>
     );
 
-  const text = line ?? bubble?.text ?? null;
+  const tourText = tour !== null ? TOUR[tour].text : null;
+  const text = line ?? tourText ?? bubble?.text ?? null;
+  const tail = Math.round(px * 0.5 - 4); // 말풍선 오른쪽 끝에서 말랑이 머리 가운데까지
   const name = malangName(st.friend);
   const missionOf = (kind: "friend" | "acc", id: string) => MALANG_MISSIONS.find((m) => m.reward.kind === kind && m.reward.id === id);
   const progress = (m: NonNullable<ReturnType<typeof missionOf>>) => `${Math.min(st.metrics[m.metric], m.goal)}/${m.goal}`;
@@ -239,9 +270,18 @@ export default function MalangDock() {
     <div className={dockClass} style={{ width: Math.round(px * 2.3), height: Math.round(px * 2.1) }}>
       <div ref={hostRef} className="malang-stage" aria-label={`${name} (꾹 누르거나 잡아당겨 보세요)`} />
       {text && (
-        <div className={`santa-say ${line ? "line" : ""}`} role="status" style={{ bottom: head + 10 }}>
+        <div className={`santa-say ${line ? "line" : ""}`} role="status"
+          style={{ bottom: head + 10, minWidth: tail + 34, ["--tail" as string]: `${tail - 7}px` }}>
           <span>{text}</span>
-          {!line && bubble?.action && (bubble.action.href
+          {!line && tourText && (
+            <div className="say-row">
+              <button className="btn small" onClick={() => { malangSound.ui(); if (tour! < TOUR.length - 1) setTour(tour! + 1); else endTour(); }}>
+                {tour! < TOUR.length - 1 ? `다음 ▶ (${tour! + 1}/${TOUR.length})` : "알겠어요!"}
+              </button>
+              {tour! < TOUR.length - 1 && <button className="btn small ghost dark" onClick={endTour}>그만 볼래요</button>}
+            </div>
+          )}
+          {!line && !tourText && bubble?.action && (bubble.action.href
             ? <Link className="btn small" href={bubble.action.href} onClick={() => setBubble(null)}>{bubble.action.label}</Link>
             : <button className="btn small" onClick={() => { bubble.action!.run?.(); setBubble(null); }}>{bubble.action.label}</button>)}
         </div>

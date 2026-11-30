@@ -25,7 +25,7 @@ export default function MalangPlayground() {
   const engineRef = useRef<MalangEngine | null>(null);
   const [friend, setFriend] = useState<MalangFriend>("mochi");
   const [acc, setAcc] = useState<MalangAcc>("hat");
-  const [bg, setBg] = useState<Bg>("sage");
+  const [bg, setBg] = useState<Bg>("night");
   const [count, setCount] = useState(0);
   const [line, setLine] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
@@ -43,8 +43,8 @@ export default function MalangPlayground() {
     const f = q.get("friend"), a = q.get("acc");
     setFriend(isMalangFriend(f) ? f : store.get<MalangFriend>("malangPlayFriend", "mochi"));
     setAcc(isMalangAcc(a) ? a : store.get<MalangAcc>("malangPlayAcc", "hat"));
-    const b = store.get<string>("malangPlayBg", "sage");
-    setBg(b in BGS ? (b as Bg) : "sage");
+    const b = store.get<string>("malangPlayBg", "night");
+    setBg(b in BGS ? (b as Bg) : "night");
     const today = new Date().toDateString(), c = store.get("malangPlayCount", { d: "", n: 0 });
     setCount(c.d === today ? c.n : 0);
     setMuted(malangSound.muted);
