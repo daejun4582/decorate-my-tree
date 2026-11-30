@@ -3,8 +3,8 @@
 
 const FILES = {
   toy: ["a_toy_833469_2", "a_toy_833469_3", "a_toy_853531_1"], // 꾹 누르기: 말랑이 쥐는 소리
-  slime: ["a_slime_587848_1", "a_slime_587848_2", "a_slime_666969_1", "a_slime_666969_2", "a_slime_666969_3", "a_slime_794270_2", "a_slime_794270_3"], // 늘리기
-  wrap: ["a_wrap_214675_1", "a_wrap_214675_2", "a_wrap_214675_3", "a_wrap_344698_1", "a_wrap_344698_2", "a_wrap_344698_3", "a_wrap_813195_1"], // 놓기: 뽁뽁이
+  slime: ["a_slime_587848_1", "a_slime_587848_2", "a_slime_666969_1", "a_slime_666969_3", "a_slime_794270_2", "a_slime_794270_3"], // 늘리기
+  wrap: ["a_wrap_214675_1", "a_wrap_214675_2", "a_wrap_214675_3", "a_wrap_344698_1", "a_wrap_813195_1"], // 놓기: 뽁뽁이
   key: ["a_key_245716_1", "a_key_348238_1", "a_key_412926_2", "a_key_537978_1", "a_key_537978_2", "a_key_537978_3"], // 버튼
 } as const;
 type Group = keyof typeof FILES;

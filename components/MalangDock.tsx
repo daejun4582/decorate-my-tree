@@ -393,11 +393,26 @@ export default function MalangDock() {
               <div className="mp-label">미션 ({MALANG_MISSIONS.filter((m) => missionDone(m, st.metrics)).length}/{MALANG_MISSIONS.length})</div>
               <ul className="mp-missions">
                 {MALANG_MISSIONS.map((m) => {
-                  const done = missionDone(m, st.metrics);
+                  const done = missionDone(m, st.metrics), isNext = !done && nextMission(st.metrics)?.id === m.id;
                   return (
-                    <li key={m.id} className={done ? "done" : ""}>
-                      <span>{done ? "✅" : "⬜"} {m.title}</span>
-                      <span className="mp-reward">{m.goal > 1 && !done ? `${progress(m)} · ` : ""}{rewardsText(m.rewards) || "🎉 축하"}</span>
+                    <li key={m.id} className={done ? "done" : isNext ? "next" : ""}>
+                      <div className="mp-m-head">
+                        <span aria-hidden>{done ? "✅" : "⬜"}</span>
+                        <b>{m.title}</b>
+                        {m.goal > 1 && !done && <span className="mp-m-prog">{progress(m)}</span>}
+                        {isNext && <span className="mp-m-tag">다음!</span>}
+                      </div>
+                      {/* 보상은 그림으로 — 친구는 얼굴, 꾸미기는 말랑산타가 써 본 모습 */}
+                      <div className="mp-m-rewards" aria-label={`보상: ${rewardsText(m.rewards) || "축하"}`}>
+                        {m.rewards.map((r) => (
+                          <span key={r.kind + r.id} className="mp-rw" title={rewardName(r)}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={r.kind === "friend" ? malangArt(r.id, "plain") : malangArt("mochi", r.id)} alt="" />
+                            <span>{rewardName(r).replace(/^\S+\s/, "")}</span>
+                          </span>
+                        ))}
+                        {!m.rewards.length && <span className="mp-rw text">🎉 축하 말풍선</span>}
+                      </div>
                     </li>
                   );
                 })}
