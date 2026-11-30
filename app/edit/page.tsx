@@ -5,9 +5,9 @@ import { useEffect, useState } from "react";
 import TreeScene, { type Tool } from "@/components/TreeScene";
 import ModelThumb from "@/components/ModelThumb";
 import { ASSETS, HAS_KAYKIT, PASTEL_TREE_KEY, TREE_MODELS, canToggleStar, usesOwnStar, type Category } from "@/lib/assets";
-import { PASTEL_PALETTES } from "@/lib/pastelTree";
+import { PASTEL_PALETTES, resolvePalette } from "@/lib/pastelTree";
 import { ROOM_THEMES, getTheme } from "@/lib/themes";
-import { DEFAULT_TREE, type Decoration, type TreeConfig } from "@/lib/types";
+import { DEFAULT_TREE, toAbsoluteDecorations, type Decoration, type TreeConfig } from "@/lib/types";
 
 // 트리 색은 KayKit 원래 색에 곱해져요 (흰색 = 원래 색)
 const PRESETS: { name: string; patch: Partial<TreeConfig> }[] = [
@@ -53,7 +53,9 @@ export default function EditPage() {
       if (!m.user) return router.replace("/login");
       setMe(m.user);
       const t = await fetch("/api/tree").then((r) => r.json());
-      setTree(t.tree.title === DEFAULT_TREE.title && !m.user.hasTree ? { ...t.tree, title: `${m.user.nickname}의 트리` } : t.tree);
+      // 예전 방식으로 저장된 소품 위치는 실제 자리로 바꿔서 시작 (저장하면 새 방식으로 저장돼요)
+      const loaded = toAbsoluteDecorations(t.tree);
+      setTree(loaded.title === DEFAULT_TREE.title && !m.user.hasTree ? { ...loaded, title: `${m.user.nickname}의 트리` } : loaded);
     })();
   }, [router]);
 
@@ -122,7 +124,7 @@ export default function EditPage() {
         <TreeScene
           tree={tree} mode="edit" tool={tool} onPlace={place} onRemove={remove}
           selectedId={selectedId} onSelect={setSelectedId}
-          onMoveSelected={(position) => patchSelected({ position })}
+          onMoveSelected={(position) => patchSelected({ position, abs: true })}
         />
         <div className="float-hint">
           {mode === "erase"
@@ -169,14 +171,14 @@ export default function EditPage() {
           <h3>🎨 트리 모양</h3>
           {isPastel ? (
             <>
-              {(["mix", "solid"] as const).map((group) => (
+              {(["gradient", "mix"] as const).map((group) => (
                 <div key={group} className="pal-group">
-                  <span className="pal-label">{group === "mix" ? "섞인 색" : "한 가지 색"}</span>
+                  <span className="pal-label">{group === "gradient" ? "그라데이션 (한 색)" : "믹스 (여러 색)"}</span>
                   <div className="pal-grid">
                     {Object.entries(PASTEL_PALETTES).filter(([, p]) => p.group === group).map(([key, p]) => (
                       <button
                         key={key}
-                        className={`pal ${tree.pastelPalette === key ? "on" : ""}`}
+                        className={`pal ${resolvePalette(tree.pastelPalette) === key ? "on" : ""}`}
                         onClick={() => update({ pastelPalette: key })}
                         title={p.name}
                       >

@@ -8,7 +8,7 @@ import { ParametricGeometry } from "three/examples/jsm/geometries/ParametricGeom
 
 export type PastelPalette = {
   name: string;
-  group: "mix" | "solid"; // 섞인 색 / 한 가지 색
+  group: "gradient" | "mix"; // 그라데이션(한 색) / 믹스(여러 색)
   layers: string[]; // 아래 층부터 4개
   garland: string;
   star: string;
@@ -18,32 +18,62 @@ export type PastelPalette = {
 
 const DEFAULT_BALLS = ["#f4a7a0", "#f6c9de", "#a9e3d3", "#f8d98a", "#ffffff", "#c9c0f5"];
 
-/** 한 가지 색 트리: 같은 색인데 위로 갈수록 아주 살짝 밝게 (층이 구분되게) */
-function solid(name: string, base: string, garland = "#fff1d6", trunk = "#e3b3a5"): PastelPalette {
-  const c = new THREE.Color(base);
-  const layers = [-0.045, -0.015, 0.015, 0.04].map((dl) => "#" + c.clone().offsetHSL(0, 0, dl).getHexString());
-  return { name, group: "solid", layers, garland, star: "#f7da7a", trunk };
+// 층마다 "눈에 보이는 밝기(휘도)"를 확실히 다르게 (아래 진하게 → 위 밝게).
+// HSL 밝기는 색마다 느낌이 달라서(같은 값이어도 분홍은 어둡고 민트·하늘은 밝아 보임) 휘도로 맞춰요.
+const GRAD_LUMA = [0.22, 0.37, 0.55, 0.76]; // 그라데이션: 차이를 크게
+const MIX_LUMA = [0.4, 0.5, 0.61, 0.74]; // 믹스: 색이 달라서 조금만
+
+const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+function luma(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => toLinear(v / 255));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+// 주의: three.js 의 setHSL 은 기본이 "선형" 색 공간이라 그대로 쓰면 색이 훨씬 밝게 나와요 → sRGB 로 지정
+const hsl = (hue: number, sat: number, light: number) =>
+  "#" + new THREE.Color().setHSL(hue / 360, sat, light, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace);
+/** 색상(hue)·채도를 정하고, 원하는 휘도가 나오는 밝기를 찾아요 */
+function colorAt(hue: number, sat: number, target: number) {
+  let lo = 0.2, hi = 0.97;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (luma(hsl(hue, sat, mid)) < target) lo = mid;
+    else hi = mid;
+  }
+  return hsl(hue, sat, (lo + hi) / 2);
 }
 
-// 학생들이 AI와 색을 추가해 보기 좋은 곳! (키는 영어 소문자만)
+/** 그라데이션: 한 가지 색으로, 아래는 진하고 위로 갈수록 밝아요 */
+function gradient(name: string, hue: number, sat: number, lumas = GRAD_LUMA, garland = "#fff1d6", trunk = "#e3b3a5"): PastelPalette {
+  return { name, group: "gradient", layers: lumas.map((y) => colorAt(hue, sat, y)), garland, star: "#f7da7a", trunk };
+}
+/** 믹스: 층마다 다른 색 + 밝기도 조금씩 달라서 옆 층과 섞여 보이지 않아요 */
+function mix(name: string, hues: number[], sat: number, garland = "#fff1d6", trunk = "#e6b8a8"): PastelPalette {
+  return { name, group: "mix", layers: hues.map((h, i) => colorAt(h, sat, MIX_LUMA[i])), garland, star: "#f7da7a", trunk };
+}
+
+// 학생들이 AI와 색을 추가해 보기 좋은 곳! (키는 영어 소문자만, 색상 각도: 0 빨강 · 60 노랑 · 120 초록 · 210 하늘 · 270 보라 · 330 분홍)
 export const PASTEL_PALETTES: Record<string, PastelPalette> = {
-  // 섞인 색
-  lavender: { name: "라벤더 믹스", group: "mix", layers: ["#a5b5f0", "#a8dccf", "#d9c8f3", "#ead7f7"], garland: "#f6dfb4", star: "#f7da7a", trunk: "#e8b9c9" },
-  macaron: { name: "마카롱", group: "mix", layers: ["#f7b6c8", "#fbe3a1", "#b8e6d3", "#cfc4f4"], garland: "#ffffff", star: "#f7da7a", trunk: "#e6b8a8" },
-  cottoncandy: { name: "솜사탕", group: "mix", layers: ["#a9cdf5", "#c7c3f3", "#f3c2dc", "#ffdce9"], garland: "#fff4e0", star: "#f7da7a", trunk: "#e8b9c9" },
-  mint: { name: "민트 그라데이션", group: "mix", layers: ["#6fbfae", "#8fd3c1", "#b6e6d6", "#d6f3ea"], garland: "#fbe6c2", star: "#f7da7a", trunk: "#d9b7a6" },
-  strawberry: { name: "딸기 그라데이션", group: "mix", layers: ["#e99bb8", "#f7b0c8", "#ffcadb", "#ffe1ea"], garland: "#fff1d6", star: "#f7da7a", trunk: "#e3b3a5" },
-  // 한 가지 색
-  mintsolid: solid("민트", "#8fd4bf"),
-  strawberrymilk: solid("딸기우유", "#f5abc4"),
-  lavendersolid: solid("라벤더", "#c2adf0"),
-  sky: solid("하늘", "#9cc8f2"),
-  lemon: solid("레몬", "#f6da7c", "#ffffff"),
-  peach: solid("복숭아", "#f8b493"),
-  snow: solid("눈사람", "#f4f2fb", "#f9b7cc", "#d9b9c4"),
-  matcha: solid("말차", "#a7cf88"),
+  // 그라데이션 (한 색)
+  mint: gradient("민트", 164, 0.55),
+  strawberry: gradient("딸기우유", 340, 0.75),
+  lilac: gradient("라벤더", 262, 0.6),
+  sky: gradient("하늘", 210, 0.7),
+  lemon: gradient("레몬", 46, 0.85, [0.42, 0.53, 0.65, 0.79], "#ffffff"),
+  peach: gradient("복숭아", 22, 0.85),
+  matcha: gradient("말차", 95, 0.45),
+  snow: gradient("눈꽃", 225, 0.5, [0.45, 0.57, 0.7, 0.84], "#f9b7cc", "#d9b9c4"),
+  // 믹스 (여러 색)
+  lavender: mix("라벤더 믹스", [228, 165, 265, 290], 0.55),
+  macaron: mix("마카롱", [345, 40, 155, 255], 0.65, "#ffffff"),
+  cottoncandy: mix("솜사탕", [210, 250, 320, 340], 0.65, "#fff4e0"),
+  aurora: mix("오로라", [175, 200, 255, 320], 0.5),
 };
 export const DEFAULT_PASTEL = "lavender";
+
+/** 예전에 쓰던 색 이름 → 지금 이름 (이미 저장된 트리가 그대로 보이게) */
+const PALETTE_ALIASES: Record<string, string> = { mintsolid: "mint", strawberrymilk: "strawberry", lavendersolid: "lilac" };
+export const resolvePalette = (key: string) => (PASTEL_PALETTES[key] ? key : PALETTE_ALIASES[key] && PASTEL_PALETTES[PALETTE_ALIASES[key]] ? PALETTE_ALIASES[key] : DEFAULT_PASTEL);
 
 /** 클레이 재질: 살짝 촉촉하고 가장자리가 은은하게 밝아요 */
 export const clay = (color: THREE.ColorRepresentation, extra: Partial<THREE.MeshPhysicalMaterialParameters> = {}) =>
@@ -118,7 +148,7 @@ function puffyStar(color: string) {
  * 층 메시는 userData.surface = true (편지 장식이 붙는 곳)
  */
 export function buildPastelTree(paletteKey: string, showStar = true, baubles = true): THREE.Group {
-  const P = PASTEL_PALETTES[paletteKey] ?? PASTEL_PALETTES[DEFAULT_PASTEL];
+  const P = PASTEL_PALETTES[resolvePalette(paletteKey)];
   const g = new THREE.Group();
 
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.8, 32), clay(P.trunk));
@@ -159,6 +189,7 @@ export function buildPastelTree(paletteKey: string, showStar = true, baubles = t
       b.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
       b.scale.setScalar(0.8 + rnd() * 0.55);
       b.castShadow = true;
+      b.userData.keepRound = true; // 트리를 통통하게 해도 방울은 동그랗게
       g.add(b);
     }
   }
@@ -187,6 +218,7 @@ export function buildPastelTree(paletteKey: string, showStar = true, baubles = t
     star.position.y = PASTEL_TOP + 0.32;
     star.castShadow = true;
     star.name = "pastel-star";
+    star.userData.keepRound = true;
     g.add(star);
   }
   return g;

@@ -10,6 +10,7 @@ export type Decoration = {
   scale: number;
   position: [number, number, number];
   rotation?: number; // 바라보는 방향 (라디안, 0 = 카메라 정면). 없으면 예전처럼 트리 바깥쪽
+  abs?: boolean; // true = position 이 실제 자리. 없으면 예전 방식(트리 크기에 비례) → 꾸미기 화면을 열면 바뀌어요
 };
 
 export type TreeConfig = {
@@ -97,6 +98,7 @@ export function sanitizeTree(input: unknown): TreeConfig {
           .slice(0, 3)
           .map((n) => clamp(n, -10, 10, 0)) as [number, number, number],
         ...(typeof x.rotation === "number" && isFinite(x.rotation) ? { rotation: clamp(x.rotation, -7, 7, 0) } : {}),
+        ...(x.abs === true ? { abs: true } : {}),
       })),
   };
 }
@@ -118,3 +120,20 @@ export const letterSize = (n: unknown) => {
   const v = typeof n === "number" && isFinite(n) ? n : 1;
   return Math.min(1.6, Math.max(0.6, v));
 };
+
+/** 예전 방식(트리 크기에 비례해 저장된) 소품 위치를 실제 자리로 바꿔요. 보이는 자리는 그대로예요 */
+export function toAbsoluteDecorations(t: TreeConfig): TreeConfig {
+  if (t.decorations.every((d) => d.abs)) return t;
+  return {
+    ...t,
+    decorations: t.decorations.map((d) =>
+      d.abs
+        ? d
+        : {
+            ...d,
+            abs: true,
+            position: [+(d.position[0] * t.treeWidth).toFixed(3), +(d.position[1] * t.treeHeight).toFixed(3), +(d.position[2] * t.treeWidth).toFixed(3)] as [number, number, number],
+          },
+    ),
+  };
+}

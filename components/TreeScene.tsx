@@ -177,6 +177,7 @@ export default function TreeScene(props: Props) {
         hemi.intensity = 0.9;
       }
       scene.environmentIntensity = isPastel ? 0.75 : 0.55;
+      renderer.toneMappingExposure = isPastel ? 0.95 : 1.05; // 파스텔은 살짝 낮춰서 층 색 차이가 보이게
       fireLevel = isPastel ? theme.fire * 0.3 : theme.fire;
       selBox = null;
       decoObjs = new Map();
@@ -191,7 +192,14 @@ export default function TreeScene(props: Props) {
       const surfaces: THREE.Object3D[] = [];
       let top = 3.6 * h;
       if (treeObj) {
-        if (isPastel) treeObj.scale.set(0.82 * w, 0.82 * h, 0.82 * w); // KayKit 트리와 비슷한 키로
+        if (isPastel) {
+          treeObj.scale.set(0.82 * w, 0.82 * h, 0.82 * w); // KayKit 트리와 비슷한 키로
+          // 방울·별은 찌그러지지 않게 크기를 되돌려요 (트리만 통통·길쭉해지게)
+          const k = Math.cbrt(w * w * h);
+          treeObj.traverse((o) => {
+            if (o.userData.keepRound) o.scale.multiply(new THREE.Vector3(k / w, k / h, k / w));
+          });
+        }
         else if (treeFile && isLoaded(treeFile)) treeObj.scale.set(KAY_SCALE * w, KAY_SCALE * h, KAY_SCALE * w);
         treeObj.traverse((o) => {
           if (!(o as THREE.Mesh).isMesh) return;
@@ -250,7 +258,9 @@ export default function TreeScene(props: Props) {
         const o = createAsset(d.type, d.color);
         if (!o) continue;
         o.scale.multiplyScalar(d.scale);
-        o.position.set(d.position[0] * w, d.position[1] * h, d.position[2] * w);
+        // 실제 자리로 저장된 소품은 그대로 (트리 키·통통함을 바꿔도 안 움직여요), 예전 데이터만 트리 크기에 비례
+        if (d.abs) o.position.set(d.position[0], d.position[1], d.position[2]);
+        else o.position.set(d.position[0] * w, d.position[1] * h, d.position[2] * w);
         // 고른 방향을 그대로 (예전 데이터는 트리 바깥쪽을 보게)
         o.rotation.y = d.rotation ?? Math.atan2(o.position.x, o.position.z);
         o.traverse((c) => (c.userData.decoId = d.id));
@@ -357,9 +367,8 @@ export default function TreeScene(props: Props) {
         if (d) return p.onSelect?.(d.object.userData.decoId);
         const floorHit = hits.find((x) => x.object.userData.floor);
         if (p.selectedId && floorHit) {
-          const { treeWidth: w, treeHeight: h } = p.tree;
           const pt = floorHit.point;
-          return p.onMoveSelected?.([+(pt.x / w).toFixed(3), +(0.01 / h).toFixed(3), +(pt.z / w).toFixed(3)]);
+          return p.onMoveSelected?.([+pt.x.toFixed(3), 0.01, +pt.z.toFixed(3)]);
         }
         return p.onSelect?.(null);
       }
@@ -367,7 +376,6 @@ export default function TreeScene(props: Props) {
       const onTree = (ASSETS[p.tool.type]?.category ?? "ornament") === "ornament";
       const hit = hits.find((x) => x.object.userData.floor || (onTree && x.object.userData.surface));
       if (!hit) return;
-      const { treeWidth: w, treeHeight: h } = p.tree;
       const pt = hit.point.clone();
       if (hit.object.userData.floor) pt.y = 0.01;
       else if (hit.face) pt.add(hit.face.normal.clone().transformDirection(hit.object.matrixWorld).multiplyScalar(0.05));
@@ -377,7 +385,8 @@ export default function TreeScene(props: Props) {
         color: p.tool.color,
         scale: p.tool.scale,
         rotation: p.tool.rotation,
-        position: [+(pt.x / w).toFixed(3), +(pt.y / h).toFixed(3), +(pt.z / w).toFixed(3)],
+        position: [+pt.x.toFixed(3), +pt.y.toFixed(3), +pt.z.toFixed(3)],
+        abs: true,
       });
     };
     const setGhost = (p: Props) => {
