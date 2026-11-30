@@ -2,7 +2,7 @@
 // 말랑 비서 — 모든 화면 오른쪽 아래에서 따라다녀요 (app/layout.tsx 에 한 번만 들어가서 화면을 옮겨도 이어져요)
 // - 처음 온 사람: 말랑산타를 만져 볼 수 있고, 가입하면 데려갈 수 있어요
 // - 미션을 하면 친구·꾸미기가 하나씩 열려요 (lib/malang.ts MALANG_MISSIONS)
-// - 발밑 🧸 = 설정창 (친구·꾸미기·미션 / 소리·크기·숨기기)
+// - 발밑 🧸 = 설정창 (친구·꾸미기 / 세부 설정: 소리·크기·숨기기 / 미션)
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -34,6 +34,9 @@ const FUN = [
   "루돌프 코가 빨간 이유는… 비밀이에요", "눈사람 친구가 부러워요, 전 안 녹거든요!", "오늘 기분 어때요? 저는 말랑해요",
   "편지 한 통이면 하루가 따뜻해져요", "제 볼 핑크색 예쁘죠?", "쉿, 지금 산타 할아버지가 보고 계실지도…", "띠용!",
 ];
+// 🧸 설정창·놀이터를 알려 주는 말 (버튼이 달린 말풍선으로 나와요)
+const TIP_SIZE = ["저를 더 크게 보고 싶으면 발밑 🧸에서 크기를 바꿔 봐요!", "너무 크거나 작으면 🧸에서 크기를 고를 수 있어요"];
+const TIP_PLAY = ["저를 크~게 마음껏 주무르고 싶으면 말랑 놀이터로 와요!", "말랑 놀이터에 가면 저를 화면 가득 만질 수 있어요 🎮"];
 const STRETCH = ["으아~ 늘어난다!", "띠용!", "쭈욱~", "놓으면 돌아가요~", "어디까지 늘어나나 볼까요?"];
 
 function ddayLines(d: number) {
@@ -111,6 +114,14 @@ export default function MalangDock() {
     timers.current.l = setTimeout(() => setLine(null), sec * 1000);
   };
 
+  // 🧸 크기·놀이터 알려 주기 (번갈아 가며)
+  const tipTurn = useRef(Math.random() < 0.5);
+  const showTip = (kind?: "size" | "play") => {
+    const k = kind ?? ((tipTurn.current = !tipTurn.current) ? "size" : "play");
+    if (k === "size") show({ text: pick(TIP_SIZE), action: { label: "🧸 크기 바꾸기", run: () => setOpen(true) } }, 7);
+    else show({ text: pick(TIP_PLAY), action: { label: "🎮 놀이터 가기", href: "/malang" } }, 7);
+  };
+
   // 지금 화면에 맞는 말 한마디
   const contextLine = () => {
     const s = stRef.current, t = treeRef.current, nm = nextMission(s.metrics);
@@ -181,7 +192,9 @@ export default function MalangDock() {
     if (pathname === "/edit" && !local.get("malangTourDone", false))
       setTimeout(() => { if (location.pathname === "/edit" && document.querySelector("h3")) setTour(0); }, 1500); // 로그인 화면으로 넘어갔으면 시작 안 해요
     if (firstPage.current) { firstPage.current = false; return; }
-    if (Math.random() < 0.35) setTimeout(() => say(contextLine(), 3), 700);
+    const r = Math.random();
+    if (r < 0.3) setTimeout(() => say(contextLine(), 3), 700);
+    else if (r < 0.4 && tourRef.current === null) setTimeout(() => { if (tourRef.current === null) showTip(); }, 900);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
@@ -199,10 +212,17 @@ export default function MalangDock() {
         const today = new Date().toDateString(), cnt = n.d === today ? n.n + 1 : 1;
         local.set("malangToday", { d: today, n: cnt });
         if (cnt === 10 || cnt === 50 || cnt === 100) { say(`오늘 ${cnt}번째 말랑이에요! 🎉`, 2.6); return; }
-        if (moved || tourRef.current !== null) return;
+        if (tourRef.current !== null) return;
+        // 오늘 처음 5번 만지면 놀이터를, 처음 크게 늘이면 크기 바꾸기를 알려 줘요
+        if (cnt === 5) { showTip("play"); return; }
+        if (moved) {
+          if (!local.get("malangTipStretch", false)) { local.set("malangTipStretch", true); showTip("size"); }
+          return;
+        }
         const r = Math.random();
-        if (r < 0.5) say(pick(FUN));
-        else if (r < 0.85) say(contextLine(), 3);
+        if (r < 0.45) say(pick(FUN));
+        else if (r < 0.75) say(contextLine(), 3);
+        else if (r < 0.9) showTip();
       },
     });
     engineRef.current = engine;
@@ -334,6 +354,31 @@ export default function MalangDock() {
           </div>
           {msg && <div className="mp-note" role="status">{msg}</div>}
 
+          <div className="mp-label">세부 설정 <span className="mp-sub">· 이 기기에만 저장돼요</span></div>
+          <div className="mp-set">
+            <div className="mp-row">
+              <span className="mp-row-k">소리</span>
+              <div className="mp-chips">
+                <button className={`mp-chip ${!muted ? "on" : ""}`} aria-pressed={!muted} onClick={() => { malangSound.setMuted(!muted); setMuted(!muted); if (muted) malangSound.ui(); }}>{muted ? "🔇 효과음" : "🔊 효과음"}</button>
+                <button className={`mp-chip ${bgm.on ? "on" : ""}`} aria-pressed={bgm.on} onClick={() => malangBgm.set(!bgm.on)}>🎵 캐럴</button>
+                {bgm.on && <button className="mp-chip" onClick={() => malangBgm.next()} title={`다음 곡 (지금: ${bgm.title})`} aria-label="다음 곡">⏭</button>}
+              </div>
+            </div>
+            <div className="mp-row">
+              <span className="mp-row-k">크기</span>
+              <div className="mp-seg" role="group" aria-label="말랑이 크기">
+                {(["small", "normal", "big"] as Size[]).map((s) => (
+                  <button key={s} className={size === s ? "on" : ""} aria-pressed={size === s} onClick={() => changeSize(s)}>{s === "small" ? "작게" : s === "normal" ? "보통" : "크게"}</button>
+                ))}
+              </div>
+            </div>
+            <div className="mp-row">
+              <span className="mp-row-k">보이기</span>
+              <div className="mp-chips">
+                <button className="mp-chip" onClick={() => { setHidden(true); setOpen(false); local.set("malangHidden", true); }}>🙈 말랑이 숨기기</button>
+              </div>
+            </div>
+          </div>
           {st.user && (
             <>
               <div className="mp-label">미션 ({MALANG_MISSIONS.filter((m) => missionDone(m, st.metrics)).length}/{MALANG_MISSIONS.length})</div>
@@ -351,18 +396,6 @@ export default function MalangDock() {
             </>
           )}
 
-          <div className="mp-label">내 화면에서만</div>
-          <div className="mp-chips">
-            <button className={`mp-chip ${!muted ? "on" : ""}`} aria-pressed={!muted} onClick={() => { malangSound.setMuted(!muted); setMuted(!muted); if (muted) malangSound.ui(); }}>{muted ? "🔇 소리 꺼짐" : "🔊 소리 켜짐"}</button>
-            {(["small", "normal", "big"] as Size[]).map((s) => (
-              <button key={s} className={`mp-chip ${size === s ? "on" : ""}`} aria-pressed={size === s} onClick={() => changeSize(s)}>{s === "small" ? "작게" : s === "normal" ? "보통" : "크게"}</button>
-            ))}
-            <button className="mp-chip" onClick={() => { setHidden(true); setOpen(false); local.set("malangHidden", true); }}>🙈 숨기기</button>
-          </div>
-          <div className="mp-chips">
-            <button className={`mp-chip ${bgm.on ? "on" : ""}`} aria-pressed={bgm.on} onClick={() => malangBgm.set(!bgm.on)}>{bgm.on ? "🎵 캐럴 켜짐" : "🎵 캐럴 틀기"}</button>
-            {bgm.on && <button className="mp-chip" onClick={() => malangBgm.next()} title="다음 곡">⏭ {bgm.title}</button>}
-          </div>
           <Link className="btn mp-play" href="/malang" onClick={() => setOpen(false)}>🎮 말랑 놀이터에서 크게 만지기</Link>
         </div>
       )}

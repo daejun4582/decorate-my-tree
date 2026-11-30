@@ -276,6 +276,15 @@ button, input, textarea, select { font: inherit; }
 .mp-chip.on { background: #e2607a; border-color: #e2607a; color: #fff; }
 .mp-friend:focus-visible, .mp-chip:focus-visible, .mp-x:focus-visible { outline: 3px solid #e2607a; outline-offset: 2px; }
 .mp-note { font-size: 12px; color: #7d7290; }
+/* 세부 설정: 줄마다 이름표 + 버튼 */
+.mp-sub { color: #a99fb8; }
+.mp-set { display: grid; gap: 8px; background: #faf7fc; border: 1px solid #efe9f5; border-radius: 14px; padding: 10px; }
+.mp-row { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 8px; }
+.mp-row-k { font-size: 12px; font-weight: 700; color: #6b5f80; }
+.mp-seg { display: grid; grid-template-columns: repeat(3, 1fr); background: #efe9f5; border-radius: 999px; padding: 3px; }
+.mp-seg button { border: 0; background: transparent; color: #3a2f52; border-radius: 999px; padding: 5px 0; font: inherit; font-size: 13px; cursor: pointer; }
+.mp-seg button.on { background: #e2607a; color: #fff; box-shadow: 0 2px 6px rgba(226,96,122,.35); }
+.mp-seg button:focus-visible { outline: 3px solid #e2607a; outline-offset: 1px; }
 .mp-play { text-align: center; text-decoration: none; margin-top: 4px; }
 @media (max-width: 600px) {
   .malang-dock .santa-say { max-width: 200px; font-size: 14px; }
