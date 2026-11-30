@@ -10,6 +10,10 @@ const FILES = {
 type Group = keyof typeof FILES;
 
 const MUTE_KEY = "malangMute";
+const VOL_KEY = "malangSfxVol";
+/** 효과음 크기 0~1 (🧸 세부 설정·놀이터에서 조절, 이 기기에 저장) */
+let volume = 0.8;
+try { const v = parseFloat(localStorage.getItem(VOL_KEY) ?? ""); if (v >= 0 && v <= 1) volume = v; } catch { /* 저장이 안 되는 환경 */ }
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 const bufs = new Map<string, AudioBuffer>();
@@ -29,7 +33,7 @@ function unlock(): AudioContext | null {
     ctx = new A();
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -10; comp.ratio.value = 10;
-    master = ctx.createGain(); master.gain.value = 0.9;
+    master = ctx.createGain(); master.gain.value = 0.9 * volume;
     master.connect(comp).connect(ctx.destination);
   }
   if (ctx.state === "suspended") void ctx.resume();
@@ -58,6 +62,12 @@ function play(group: Group, rate: number, vol: number) {
 
 export const malangSound = {
   get muted() { return muted; },
+  get volume() { return volume; },
+  setVolume(v: number) {
+    volume = Math.max(0, Math.min(1, v));
+    if (master) master.gain.value = 0.9 * volume;
+    try { localStorage.setItem(VOL_KEY, String(volume)); } catch { /* 무시 */ }
+  },
   setMuted(v: boolean) {
     muted = v;
     try { localStorage.setItem(MUTE_KEY, v ? "1" : "0"); } catch { /* 무시 */ }

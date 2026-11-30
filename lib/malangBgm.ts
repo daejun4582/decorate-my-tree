@@ -1,16 +1,23 @@
-// 캐럴 배경음악 — 미 공군 군악대 캐럴·재즈(공개 도메인) + 오르골(CC BY 3.0, 출처 표기)을 돌아가며 틀어요
+// 캐럴 배경음악 — Kevin MacLeod 캐럴(incompetech.com, CC BY 3.0 · 출처 표기)을 잔잔한 곡과 신나는 곡을 번갈아 틀어요
 // 출처: public/malang/CREDITS.txt · 기본은 꺼져 있고 🧸 설정창에서 켜요 (켜 두면 화면을 옮겨도 계속)
 // 새 곡을 넣으려면: public/malang/bgm/ 에 mp3 를 넣고 여기에 한 줄 + CREDITS.txt 에 출처 한 줄
 const TRACKS = [
-  { src: "/malang/bgm/jingle.mp3", title: "Jingle Bells" },
-  { src: "/malang/bgm/musicbox.mp3", title: "🎶 오르골 캐럴 (Mark Robotham)" },
-  { src: "/malang/bgm/wenceslas.mp3", title: "🎷 Good King Wenceslas (재즈)" },
-  { src: "/malang/bgm/wewish.mp3", title: "We Wish You a Merry Christmas" },
-  { src: "/malang/bgm/otree.mp3", title: "🎷 O Christmas Tree (재즈)" },
-  { src: "/malang/bgm/joy.mp3", title: "Joy to the World" },
-  { src: "/malang/bgm/manger.mp3", title: "🎷 Away in a Manger (재즈)" },
+  { src: "/malang/bgm/jingle-bells.mp3", title: "🎉 Jingle Bells" },
+  { src: "/malang/bgm/jingle-calm.mp3", title: "🌙 Jingle Bells (잔잔하게)" },
+  { src: "/malang/bgm/we-wish.mp3", title: "🎉 We Wish You a Merry Christmas" },
+  { src: "/malang/bgm/silent-night.mp3", title: "🌙 Silent Night" },
+  { src: "/malang/bgm/deck-halls.mp3", title: "🎉 Deck the Halls" },
+  { src: "/malang/bgm/holy-night.mp3", title: "🌙 O Holy Night" },
+  { src: "/malang/bgm/housetop.mp3", title: "🎉 Up on the Housetop" },
+  { src: "/malang/bgm/angels-piano.mp3", title: "🌙 Angels We Have Heard on High (피아노)" },
+  { src: "/malang/bgm/midnight-clear.mp3", title: "🌙 It Came Upon a Midnight Clear" },
+  { src: "/malang/bgm/bethlehem.mp3", title: "🌙 O Little Town of Bethlehem" },
 ];
 const KEY = "malangBgm";
+const VOL_KEY = "malangBgmVol";
+/** 캐럴 크기 0~1 (🧸 세부 설정·놀이터에서 조절, 이 기기에 저장) */
+let volume = 0.35;
+try { const v = parseFloat(localStorage.getItem(VOL_KEY) ?? ""); if (v >= 0 && v <= 1) volume = v; } catch { /* 저장이 안 되는 환경 */ }
 let audio: HTMLAudioElement | null = null;
 let idx = Math.floor(Math.random() * TRACKS.length);
 let on = false;
@@ -20,7 +27,7 @@ const emit = () => listeners.forEach((l) => l(on, TRACKS[idx].title));
 function ensure() {
   if (audio || typeof window === "undefined") return audio;
   audio = new Audio();
-  audio.volume = 0.32;
+  audio.volume = volume;
   audio.preload = "none";
   audio.addEventListener("ended", () => { idx = (idx + 1) % TRACKS.length; play(); });
   return audio;
@@ -37,6 +44,12 @@ export const malangBgm = {
   get wanted() { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } },
   get on() { return on; },
   get title() { return TRACKS[idx].title; },
+  get volume() { return volume; },
+  setVolume(v: number) {
+    volume = Math.max(0, Math.min(1, v));
+    if (audio) audio.volume = volume;
+    try { localStorage.setItem(VOL_KEY, String(volume)); } catch { /* 무시 */ }
+  },
   set(v: boolean) {
     on = v;
     try { localStorage.setItem(KEY, v ? "1" : "0"); } catch { /* 괜찮아요 */ }

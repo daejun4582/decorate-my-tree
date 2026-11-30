@@ -42,7 +42,7 @@
 모든 화면 오른쪽 아래에서 따라다니는 친구예요 (`components/MalangDock.tsx`, `app/layout.tsx` 에 한 번만 들어가요).
 
 - **꾹 누르거나 잡아당기면** 말랑하게 늘어나고 소리가 나요. 화면에 맞는 한마디(D-day, 새 편지, 다음 미션…)를 해 줘요
-- 발밑 **🧸 설정창**: 친구 고르기 · 꾸미기(산타 모자, 목도리, 루돌프 뿔) · 세부 설정(효과음, 🎵 캐럴, 크기, 숨기기) · 미션
+- 발밑 **🧸 설정창**: 친구 고르기 · 꾸미기(산타 모자, 목도리, 루돌프 뿔) · 세부 설정(효과음·캐럴 켜기와 크기 조절, 말랑이 크기, 숨기기) · 미션
 - 말랑산타는 처음부터 🎅 산타 모자를 쓰고 있어요. **미션**은 5개뿐이고 금방 끝나요 (`lib/malang.ts` → `MALANG_MISSIONS`)
 
   | 미션 | 보상 |
@@ -119,4 +119,5 @@ http://localhost:3000 — `DATABASE_URL` 이 없으면 데이터가 `.data/` 폴
 ## 출처
 
 - 3D 모델: KayKit Holiday Bits (CC0)
-- 효과음·캐럴: `public/malang/CREDITS.txt` (Freesound CC0, Kenney CC0, 미 공군 군악대·Airmen of Note 공개 도메인 녹음, 오르골 캐럴 "Wooden Christmas Music Box" by Mark Robotham — CC BY 3.0)
+- 효과음: `public/malang/CREDITS.txt` (Freesound CC0, Kenney CC0)
+- 캐럴: Kevin MacLeod (incompetech.com) — Licensed under Creative Commons: By Attribution 3.0. 곡별 출처는 `public/malang/CREDITS.txt`

@@ -18,18 +18,19 @@ Freesound CC0 (public domain) sources:
 Kenney Interface Sounds (CC0) - www.kenney.nl : ui_drop_002
 Character art: AI-generated for this project, upscaled with Real-ESRGAN (BSD-3-Clause)
 
-Background music (public domain — U.S. Government work, Wikimedia Commons):
-Jingle Bells / We Wish You a Merry Christmas / Joy to the World (2020) - Starlifter and Roots in Blue - United States Air Force Band of Mid-America
-https://commons.wikimedia.org/wiki/File:Jingle_Bells_(2020)_-_Starlifter_and_Roots_in_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3
-https://commons.wikimedia.org/wiki/File:We_Wish_You_a_Merry_Christmas_(2020)_-_Starlifter_and_Roots_in_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3
-https://commons.wikimedia.org/wiki/File:Joy_to_the_World_(2020)_-_Starlifter_and_Roots_in_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3
-
-Jazz carols (public domain — U.S. Government work, Wikimedia Commons):
-O Christmas Tree / Away in a Manger / Good King Wenceslas and His Merry Band - Airmen of Note - United States Air Force Band
-https://commons.wikimedia.org/wiki/File:O_Christmas_Tree_-_Airmen_of_Note_-_United_States_Air_Force_Band.mp3
-https://commons.wikimedia.org/wiki/File:Away_in_a_Manger_-_Airmen_of_Note_-_United_States_Air_Force_Band.mp3
-https://commons.wikimedia.org/wiki/File:Good_King_Wenceslas_and_His_Merry_Band_-_Airmen_of_Note_-_United_States_Air_Force_Band.mp3
-
-Music box (CC BY 3.0 https://creativecommons.org/licenses/by/3.0/):
-"Wooden Christmas Music Box" by Mark Robotham (2021) — re-encoded to MP3 and loudness-adjusted for this site
-https://commons.wikimedia.org/wiki/File:Wooden_Christmas_Music_Box_Mark_Robotham_2021.opus
+Background music — Kevin MacLeod (incompetech.com), via Wikimedia Commons, re-encoded to MP3 and loudness-adjusted for this site.
+Licensed under Creative Commons: By Attribution 3.0 (http://creativecommons.org/licenses/by/3.0/) unless noted.
+Jingle Bells / Jingle Bells (Calm) / We Wish You a Merry Christmas / Silent Night / O Holy Night / Up on a Housetop /
+It Came Upon a Midnight Clear / Oh, Little Town of Bethlehem — CC BY 3.0
+Deck the Halls A — CC BY 2.0 as listed on Wikimedia Commons
+Angels We Have Heard On High (piano) — public domain as listed on Wikimedia Commons
+https://commons.wikimedia.org/wiki/File:Jingle_Bells_(ISRC_USUAN1100187).mp3
+https://commons.wikimedia.org/wiki/File:Jingle_Bells_(Calm)_(ISRC_USUAN1100188).mp3
+https://commons.wikimedia.org/wiki/File:We_Wish_you_a_Merry_Christmas_(ISRC_USUAN1100369).mp3
+https://commons.wikimedia.org/wiki/File:Silent_Night_(ISRC_USUAN1100075).mp3
+https://commons.wikimedia.org/wiki/File:Deck_the_Halls_A_(Kevin_MacLeod)_(ISRC_USUAN1100263).oga
+https://commons.wikimedia.org/wiki/File:Oh_Holy_Night_(ISRC_USUAN1100127).mp3
+https://commons.wikimedia.org/wiki/File:Up_on_a_Housetop_(ISRC_USUAN1100365).mp3
+https://commons.wikimedia.org/wiki/File:Angels_We_Have_Heard_On_High_(piano)_(Kevin_MacLeod)_(ISRC_USUAN1100329).oga
+https://commons.wikimedia.org/wiki/File:It_Came_Upon_a_Midnight_Clear_(ISRC_USUAN1100191).mp3
+https://commons.wikimedia.org/wiki/File:Oh,_Little_Town_of_Bethlehem_(ISRC_USUAN1100307).mp3

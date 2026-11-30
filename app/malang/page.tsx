@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createMalangEngine, type MalangEngine } from "@/lib/malangEngine";
 import { malangSound } from "@/lib/malangSound";
+import { malangBgm } from "@/lib/malangBgm";
+import MalangVolume from "@/components/MalangVolume";
 import { addSquish } from "@/lib/malangSquish";
 import { BASE_ACCS, DEFAULT_ACC, MALANG_ACCS, MALANG_BOTTOM, MALANG_FRIENDS, isMalangAcc, missionFor, isMalangFriend, malangArt, malangName, type MalangAcc, type MalangFriend } from "@/lib/malang";
 
@@ -29,6 +31,8 @@ export default function MalangPlayground() {
   const [count, setCount] = useState(0);
   const [line, setLine] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
+  const [bgm, setBgm] = useState({ on: false, title: "" });
+  useEffect(() => malangBgm.subscribe((on, title) => setBgm({ on, title })), []);
   const [me, setMe] = useState<string | null>(null);
   const [okFriends, setOkFriends] = useState<MalangFriend[]>(["mochi"]);
   const [okAccs, setOkAccs] = useState<MalangAcc[]>(BASE_ACCS);
@@ -109,51 +113,84 @@ export default function MalangPlayground() {
         <span className="mpl-count" aria-live="polite">오늘 <b>{count}</b>번 말랑!</span>
       </header>
 
-      <div className="mpl-stage" style={{ background: BGS[bg].css }}>
-        {night && <div className="mpl-snow" aria-hidden />}
-        <div ref={hostRef} className="mpl-host" aria-label={`${malangName(friend)} (꾹 누르고, 쭉 늘리고, 옆으로 밀어 보세요)`} />
-        {line && <div className="mpl-say" role="status">{line}</div>}
-        <div className="mpl-tip">꾹 누르고 · 쭉 늘리고 · 옆으로 밀어 보세요</div>
-      </div>
+      <div className="mpl-body">
+        <div className="mpl-stage" style={{ background: BGS[bg].css }}>
+          {night && <div className="mpl-snow" aria-hidden />}
+          <div ref={hostRef} className="mpl-host" aria-label={`${malangName(friend)} (꾹 누르고, 쭉 늘리고, 옆으로 밀어 보세요)`} />
+          {line && <div className="mpl-say" role="status">{line}</div>}
+          <div className="mpl-tip">꾹 누르고 · 쭉 늘리고 · 옆으로 밀어 보세요</div>
+        </div>
 
-      <section className="mpl-controls">
-        <div className="mpl-label">친구</div>
-        <div className="mpl-friends">
-          {MALANG_FRIENDS.map((f) => (
-            <button key={f.id} className={`mpl-friend ${friend === f.id ? "on" : ""} ${okFriends.includes(f.id) ? "" : "locked"}`} aria-pressed={friend === f.id}
-              disabled={!okFriends.includes(f.id)} title={okFriends.includes(f.id) ? f.name : lockTitle("friend", f.id)} onClick={() => { setFriend(f.id); malangSound.ui(); }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={malangArt(f.id, "plain")} alt="" />
-              <span>{okFriends.includes(f.id) ? f.name : `🔒 ${f.name}`}</span>
-            </button>
-          ))}
-        </div>
-        <div className="mpl-label">꾸미기</div>
-        <div className="mpl-chips">
-          {MALANG_ACCS.map((a) => (
-            <button key={a.id} className={`mpl-chip ${acc === a.id ? "on" : ""} ${okAccs.includes(a.id) ? "" : "locked"}`} aria-pressed={acc === a.id}
-              disabled={!okAccs.includes(a.id)} title={okAccs.includes(a.id) ? a.name : lockTitle("acc", a.id)} onClick={() => { setAcc(a.id); malangSound.ui(); }}>{okAccs.includes(a.id) ? a.name : `🔒 ${a.name.replace(/^\S+\s/, "")}`}</button>
-          ))}
-        </div>
-        <div className="mpl-label">배경 · 소리</div>
-        <div className="mpl-chips">
-          {(Object.keys(BGS) as Bg[]).map((k) => (
-            <button key={k} className={`mpl-chip ${bg === k ? "on" : ""}`} aria-pressed={bg === k} onClick={() => { setBg(k); store.set("malangPlayBg", k); }}>{BGS[k].name}</button>
-          ))}
-          <button className={`mpl-chip ${!muted ? "on" : ""}`} aria-pressed={!muted} onClick={() => { malangSound.setMuted(!muted); setMuted(!muted); if (muted) malangSound.ui(); }}>{muted ? "🔇 소리 꺼짐" : "🔊 소리 켜짐"}</button>
-        </div>
-        {me ? (
-          <div className="mpl-apply">
-            <button className="btn small" onClick={applyToMe} disabled={!fOk || !aOk}>🧸 이 친구를 내 비서로 데려가기</button>
-            {msg && <span className="mpl-msg" role="status">{msg}</span>}
-          </div>
-        ) : (
-          <div className="mpl-apply">
-            <Link className="btn small" href="/signup">🎄 가입하고 친구들 열기</Link>
-            <span className="mpl-msg">가입하고 링크만 공유해도 친구 3명이 한꺼번에 놀러 와요</span>
-          </div>
-        )}
-      </section>
+        <aside className="mpl-panel" aria-label="말랑이 고르기">
+          <section className="mpl-sec">
+            <h2>친구</h2>
+            <div className="mpl-friends">
+              {MALANG_FRIENDS.map((f) => (
+                <button key={f.id} className={`mpl-friend ${friend === f.id ? "on" : ""} ${okFriends.includes(f.id) ? "" : "locked"}`} aria-pressed={friend === f.id}
+                  disabled={!okFriends.includes(f.id)} title={okFriends.includes(f.id) ? f.name : lockTitle("friend", f.id)} onClick={() => { setFriend(f.id); malangSound.ui(); }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={malangArt(f.id, "plain")} alt="" />
+                  <span>{okFriends.includes(f.id) ? f.name : `🔒 ${f.name}`}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="mpl-sec">
+            <h2>꾸미기</h2>
+            <div className="mpl-accs">
+              {MALANG_ACCS.map((a) => (
+                <button key={a.id} className={`mpl-acc ${acc === a.id ? "on" : ""} ${okAccs.includes(a.id) ? "" : "locked"}`} aria-pressed={acc === a.id}
+                  disabled={!okAccs.includes(a.id)} title={okAccs.includes(a.id) ? a.name : lockTitle("acc", a.id)} onClick={() => { setAcc(a.id); malangSound.ui(); }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={malangArt(showF, a.id)} alt="" />
+                  <span>{okAccs.includes(a.id) ? a.name.replace(/^\S+\s/, "") : `🔒 ${a.name.replace(/^\S+\s/, "")}`}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="mpl-sec">
+            <h2>배경</h2>
+            <div className="mpl-bgs">
+              {(Object.keys(BGS) as Bg[]).map((k) => (
+                <button key={k} className={`mpl-bg ${bg === k ? "on" : ""}`} aria-pressed={bg === k} onClick={() => { setBg(k); store.set("malangPlayBg", k); malangSound.ui(); }}>
+                  <i style={{ background: BGS[k].css }} aria-hidden />{BGS[k].name}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="mpl-sec">
+            <h2>소리</h2>
+            <div className="mpl-sound">
+              <span>효과음</span>
+              <button className={`mpl-icon ${!muted ? "on" : ""}`} aria-pressed={!muted} aria-label={muted ? "효과음 켜기" : "효과음 끄기"}
+                onClick={() => { malangSound.setMuted(!muted); setMuted(!muted); if (muted) malangSound.ui(); }}>{muted ? "🔇" : "🔊"}</button>
+              <MalangVolume kind="sfx" className="dark" />
+              <span />
+              <span>캐럴</span>
+              <button className={`mpl-icon ${bgm.on ? "on" : ""}`} aria-pressed={bgm.on} aria-label={bgm.on ? "캐럴 끄기" : "캐럴 틀기"} title={bgm.on ? bgm.title : "캐럴 꺼짐"}
+                onClick={() => malangBgm.set(!bgm.on)}>{bgm.on ? "🎵" : "🔈"}</button>
+              <MalangVolume kind="bgm" className="dark" />
+              <button className="mpl-icon" onClick={() => malangBgm.next()} disabled={!bgm.on} aria-label="다음 곡" title={`다음 곡 (지금: ${bgm.title})`}>⏭</button>
+            </div>
+            {bgm.on && <div className="mpl-now">♪ {bgm.title}</div>}
+          </section>
+
+          {me ? (
+            <div className="mpl-apply">
+              <button className="btn" onClick={applyToMe} disabled={!fOk || !aOk}>🧸 이 모습으로 내 비서 바꾸기</button>
+              {msg && <span className="mpl-msg" role="status">{msg}</span>}
+            </div>
+          ) : (
+            <div className="mpl-apply">
+              <Link className="btn" href="/signup">🎄 가입하고 친구들 열기</Link>
+              <span className="mpl-msg">링크만 공유해도 친구 3명이 한꺼번에 놀러 와요</span>
+            </div>
+          )}
+        </aside>
+      </div>
     </main>
   );
 }

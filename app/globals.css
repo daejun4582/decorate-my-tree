@@ -281,6 +281,15 @@ button, input, textarea, select { font: inherit; }
 .mp-set { display: grid; gap: 8px; background: #faf7fc; border: 1px solid #efe9f5; border-radius: 14px; padding: 10px; }
 .mp-row { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 8px; }
 .mp-row-k { font-size: 12px; font-weight: 700; color: #6b5f80; }
+.mp-vol-row { display: flex; align-items: center; gap: 6px; }
+.mp-chip.icon { padding: 4px 0; width: 34px; text-align: center; font-size: 15px; flex: none; }
+.mp-chip.icon:disabled { opacity: .4; }
+/* 크기 막대 (효과음·캐럴) */
+.malang-vol { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 6px; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(to right, #e2607a var(--fill, 50%), #e6dff0 var(--fill, 50%)); }
+.malang-vol::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 2px solid #e2607a; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.malang-vol::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2px solid #e2607a; }
+.malang-vol:focus-visible { outline: 3px solid #e2607a; outline-offset: 3px; }
 .mp-seg { display: grid; grid-template-columns: repeat(3, 1fr); background: #efe9f5; border-radius: 999px; padding: 3px; }
 .mp-seg button { border: 0; background: transparent; color: #3a2f52; border-radius: 999px; padding: 5px 0; font: inherit; font-size: 13px; cursor: pointer; }
 .mp-seg button.on { background: #e2607a; color: #fff; box-shadow: 0 2px 6px rgba(226,96,122,.35); }
@@ -291,30 +300,51 @@ button, input, textarea, select { font: inherit; }
 }
 
 /* 말랑 놀이터 (/malang) */
-.malang-play { min-height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 12px max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-bottom, 0px)); max-width: 900px; margin: 0 auto; }
+.malang-play { min-height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 12px max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-bottom, 0px)); max-width: 1180px; margin: 0 auto; }
+/* 넓은 화면: 왼쪽 말랑이 크게 + 오른쪽 고르기 판 / 좁은 화면: 위아래로 */
+.mpl-body { display: grid; gap: 14px; min-height: 0; }
+.mpl-stage { position: relative; border-radius: 26px; overflow: hidden; min-height: 300px; height: min(52dvh, 480px); touch-action: none; user-select: none; -webkit-user-select: none; }
+@media (min-width: 900px) {
+  .malang-play { height: 100dvh; }
+  .mpl-body { grid-template-columns: minmax(0, 1fr) 340px; }
+  .mpl-stage { height: auto; min-height: 0; }
+  .mpl-panel { overflow: auto; }
+}
+.mpl-panel { display: grid; align-content: start; gap: 10px; }
+.mpl-sec { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; padding: 12px; display: grid; gap: 8px; }
+.mpl-sec h2 { margin: 0; font-size: 13px; font-weight: 700; opacity: .8; }
+.mpl-friends { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mpl-friend { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: 14px; border: 2px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.mpl-friend img { width: 100%; max-width: 58px; aspect-ratio: 1; object-fit: contain; }
+.mpl-friend.on, .mpl-acc.on, .mpl-bg.on { border-color: #ffd34d; background: rgba(255,211,77,.16); }
+.mpl-accs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mpl-acc { display: grid; justify-items: center; gap: 2px; padding: 5px 2px; border-radius: 12px; border: 2px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
+.mpl-acc img { width: 100%; max-width: 46px; aspect-ratio: 1; object-fit: contain; }
+.mpl-acc.locked img { filter: grayscale(1) brightness(1.1); opacity: .45; }
+.mpl-acc:disabled, .mpl-friend:disabled { cursor: not-allowed; }
+.mpl-bgs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mpl-bg { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 12px; border: 2px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.mpl-bg i { width: 18px; height: 18px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,.4); }
+.mpl-sound { display: grid; grid-template-columns: 42px 34px minmax(0, 1fr) 34px; align-items: center; gap: 8px; font-size: 13px; }
+.mpl-icon { width: 34px; height: 30px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: inherit; font-size: 15px; cursor: pointer; }
+.mpl-icon.on { background: #ffd34d; border-color: #ffd34d; }
+.mpl-icon:disabled { opacity: .35; cursor: default; }
+.mpl-now { font-size: 12px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.malang-vol.dark { background: linear-gradient(to right, #ffd34d var(--fill, 50%), rgba(255,255,255,.18) var(--fill, 50%)); }
+.malang-vol.dark::-webkit-slider-thumb { border-color: #ffd34d; }
+.mpl-friend:focus-visible, .mpl-acc:focus-visible, .mpl-bg:focus-visible, .mpl-icon:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
+.mpl-apply { display: grid; gap: 6px; text-align: center; }
+.mpl-apply .btn { width: 100%; justify-content: center; }
+.mpl-msg { font-size: 12px; opacity: .8; }
 .mpl-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .mpl-top h1 { font-family: var(--font-title); font-size: clamp(22px, 5vw, 30px); margin: 0; }
 .mpl-count { background: rgba(255,255,255,.12); padding: 5px 12px; border-radius: 999px; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.mpl-stage { position: relative; border-radius: 26px; overflow: hidden; min-height: 340px; height: min(62dvh, 560px); touch-action: none; user-select: none; -webkit-user-select: none; }
 .mpl-host { position: absolute; inset: 0; }
 .mpl-snow { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(2px 2px at 20% 30%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 70% 20%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 40% 70%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 85% 60%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 10% 80%, #fff 50%, transparent 51%); background-size: 260px 260px; animation: mpl-snow 9s linear infinite; opacity: .85; }
 @keyframes mpl-snow { to { background-position: 0 260px; } }
 @media (prefers-reduced-motion: reduce) { .mpl-snow { animation: none; } }
 .mpl-say { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); background: #fff; color: #3a2f52; padding: 7px 14px; border-radius: 16px; font-family: var(--font-title); font-size: 17px; box-shadow: 0 6px 16px rgba(0,0,0,.2); pointer-events: none; animation: fade .2s; }
 .mpl-tip { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); background: rgba(255,255,255,.85); color: #3a2f52; padding: 6px 14px; border-radius: 999px; font-size: 13px; white-space: nowrap; pointer-events: none; }
-.mpl-controls { display: grid; gap: 6px; }
-.mpl-label { font-size: 13px; opacity: .75; margin-top: 4px; }
-.mpl-friends { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-@media (max-width: 520px) { .mpl-friends { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.mpl-friend { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: 14px; border: 2px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
-.mpl-friend img { width: 100%; max-width: 64px; aspect-ratio: 1; object-fit: contain; }
-.mpl-friend.on { border-color: #ffd34d; background: rgba(255,211,77,.16); }
-.mpl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.mpl-chip { border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-.mpl-chip.on { background: #ffd34d; border-color: #ffd34d; color: #3a2f52; }
-.mpl-friend:focus-visible, .mpl-chip:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
-.mpl-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
-.mpl-msg { font-size: 13px; opacity: .85; }
 
 /* 말랑 설정창: 잠금 · 미션 · 처음 온 사람 */
 .mp-friend { position: relative; }

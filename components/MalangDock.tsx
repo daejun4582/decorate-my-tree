@@ -10,6 +10,7 @@ import { createMalangEngine, type MalangEngine } from "@/lib/malangEngine";
 import { malangSound } from "@/lib/malangSound";
 import { addSquish } from "@/lib/malangSquish";
 import { malangBgm } from "@/lib/malangBgm";
+import MalangVolume from "@/components/MalangVolume";
 import { useMalangTree } from "@/lib/malangBus";
 import { openDate } from "@/lib/types";
 import {
@@ -366,11 +367,20 @@ export default function MalangDock() {
           <div className="mp-label">세부 설정 <span className="mp-sub">· 이 기기에만 저장돼요</span></div>
           <div className="mp-set">
             <div className="mp-row">
-              <span className="mp-row-k">소리</span>
-              <div className="mp-chips">
-                <button className={`mp-chip ${!muted ? "on" : ""}`} aria-pressed={!muted} onClick={() => { malangSound.setMuted(!muted); setMuted(!muted); if (muted) malangSound.ui(); }}>{muted ? "🔇 효과음" : "🔊 효과음"}</button>
-                <button className={`mp-chip ${bgm.on ? "on" : ""}`} aria-pressed={bgm.on} onClick={() => malangBgm.set(!bgm.on)}>🎵 캐럴</button>
-                {bgm.on && <button className="mp-chip" onClick={() => malangBgm.next()} title={`다음 곡 (지금: ${bgm.title})`} aria-label="다음 곡">⏭</button>}
+              <span className="mp-row-k">효과음</span>
+              <div className="mp-vol-row">
+                <button className={`mp-chip icon ${!muted ? "on" : ""}`} aria-pressed={!muted} aria-label={muted ? "효과음 켜기" : "효과음 끄기"} title={muted ? "효과음 꺼짐" : "효과음 켜짐"}
+                  onClick={() => { malangSound.setMuted(!muted); setMuted(!muted); if (muted) malangSound.ui(); }}>{muted ? "🔇" : "🔊"}</button>
+                <MalangVolume kind="sfx" />
+              </div>
+            </div>
+            <div className="mp-row">
+              <span className="mp-row-k">캐럴</span>
+              <div className="mp-vol-row">
+                <button className={`mp-chip icon ${bgm.on ? "on" : ""}`} aria-pressed={bgm.on} aria-label={bgm.on ? "캐럴 끄기" : "캐럴 틀기"} title={bgm.on ? `캐럴 켜짐 · ${bgm.title}` : "캐럴 꺼짐"}
+                  onClick={() => malangBgm.set(!bgm.on)}>{bgm.on ? "🎵" : "🔈"}</button>
+                <MalangVolume kind="bgm" />
+                <button className="mp-chip icon" onClick={() => malangBgm.next()} title={`다음 곡 (지금: ${bgm.title})`} aria-label="다음 곡" disabled={!bgm.on}>⏭</button>
               </div>
             </div>
             <div className="mp-row">
