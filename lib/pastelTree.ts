@@ -144,6 +144,9 @@ function puffyLayer({ rTop, rBot, h, lip, lobes }: Layer, isTop: boolean) {
   return geo;
 }
 
+/** 나무를 얼마나 띄워서 밑동을 보이게 할지 (밑동 길이) */
+const TRUNK_LIFT = 0.42;
+
 /** 나무 밑동: 아래가 살짝 퍼진 둥근 기둥 */
 function trunkGeometry(height: number) {
   const pts = [
@@ -189,8 +192,8 @@ function puffyStar(color: string) {
 export function buildPastelTree(paletteKey: string, showStar = true, baubles = true, snowBase = true): THREE.Group {
   const P = PASTEL_PALETTES[resolvePalette(paletteKey)];
   const root = new THREE.Group();
-  // 눈 받침이 없으면 나무를 조금 올려서 밑동이 보이게
-  const lift = snowBase ? 0 : 0.8;
+  // 나무 높이는 눈 받침과 상관없이 같아요. 짧은 밑동이 보이고, 눈 받침을 켜면 구름이 밑동을 덮어요
+  const lift = TRUNK_LIFT;
   const g = new THREE.Group(); // 나무 윗부분 (층·가랜드·방울·별)
   g.position.y = lift;
   root.add(g);
@@ -246,15 +249,15 @@ export function buildPastelTree(paletteKey: string, showStar = true, baubles = t
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2 + 0.3, rr = i % 2 ? 1.75 : 1.5;
     const m = new THREE.Mesh(blob, cloudMat);
-    m.position.set(Math.cos(a) * rr, 0.06, Math.sin(a) * rr);
-    m.scale.set(1.0, 0.32, 1.0);
+    m.position.set(Math.cos(a) * rr, 0.14, Math.sin(a) * rr);
+    m.scale.set(1.0, 0.4, 1.0);
     m.receiveShadow = true;
     m.userData.floor = true;
     root.add(m);
   }
   const cloud = new THREE.Mesh(blob, cloudMat);
-  cloud.scale.set(2.25, 0.34, 2.25);
-  cloud.position.y = 0.04;
+  cloud.scale.set(2.25, 0.46, 2.25);
+  cloud.position.y = 0.12;
   cloud.receiveShadow = true;
   cloud.userData.floor = true;
   root.add(cloud);
