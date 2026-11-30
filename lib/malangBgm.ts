@@ -1,9 +1,14 @@
-// 캐럴 배경음악 — 공개 도메인(미 공군 군악대, 미국 정부 저작물) 3곡을 돌아가며 틀어요
+// 캐럴 배경음악 — 미 공군 군악대 캐럴·재즈(공개 도메인) + 오르골(CC BY 3.0, 출처 표기)을 돌아가며 틀어요
 // 출처: public/malang/CREDITS.txt · 기본은 꺼져 있고 🧸 설정창에서 켜요 (켜 두면 화면을 옮겨도 계속)
+// 새 곡을 넣으려면: public/malang/bgm/ 에 mp3 를 넣고 여기에 한 줄 + CREDITS.txt 에 출처 한 줄
 const TRACKS = [
   { src: "/malang/bgm/jingle.mp3", title: "Jingle Bells" },
+  { src: "/malang/bgm/musicbox.mp3", title: "🎶 오르골 캐럴 (Mark Robotham)" },
+  { src: "/malang/bgm/wenceslas.mp3", title: "🎷 Good King Wenceslas (재즈)" },
   { src: "/malang/bgm/wewish.mp3", title: "We Wish You a Merry Christmas" },
+  { src: "/malang/bgm/otree.mp3", title: "🎷 O Christmas Tree (재즈)" },
   { src: "/malang/bgm/joy.mp3", title: "Joy to the World" },
+  { src: "/malang/bgm/manger.mp3", title: "🎷 Away in a Manger (재즈)" },
 ];
 const KEY = "malangBgm";
 let audio: HTMLAudioElement | null = null;

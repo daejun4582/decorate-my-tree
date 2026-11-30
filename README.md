@@ -123,4 +123,4 @@ http://localhost:3000 — `DATABASE_URL` 이 없으면 데이터가 `.data/` 폴
 ## 출처
 
 - 3D 모델: KayKit Holiday Bits (CC0)
-- 효과음·캐럴: `public/malang/CREDITS.txt` (Freesound CC0, Kenney CC0, 미 공군 군악대 공개 도메인 녹음)
+- 효과음·캐럴: `public/malang/CREDITS.txt` (Freesound CC0, Kenney CC0, 미 공군 군악대·Airmen of Note 공개 도메인 녹음, 오르골 캐럴 "Wooden Christmas Music Box" by Mark Robotham — CC BY 3.0)
