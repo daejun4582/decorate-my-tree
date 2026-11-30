@@ -1,7 +1,7 @@
 "use client";
 // 말랑 비서 — 모든 화면 오른쪽 아래에서 따라다녀요 (app/layout.tsx 에 한 번만 들어가서 화면을 옮겨도 이어져요)
 // - 처음 온 사람: 말랑산타를 만져 볼 수 있고, 가입하면 데려갈 수 있어요
-// - 미션을 하면 친구·꾸미기가 하나씩 열려요 (lib/malang.ts MALANG_MISSIONS)
+// - 미션을 하면 친구·꾸미기가 열려요 (lib/malang.ts MALANG_MISSIONS, 공유하면 3명이 한꺼번에)
 // - 발밑 🧸 = 설정창 (친구·꾸미기 / 세부 설정: 소리·크기·숨기기 / 미션)
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,14 +13,14 @@ import { malangBgm } from "@/lib/malangBgm";
 import { useMalangTree } from "@/lib/malangBus";
 import { openDate } from "@/lib/types";
 import {
-  EMPTY_METRICS, MALANG_ACCS, MALANG_BOTTOM, MALANG_FRIENDS, MALANG_MISSIONS, malangArt, malangName, missionDone, nextMission, rewardName,
+  BASE_ACCS, BASE_FRIENDS, DEFAULT_ACC, EMPTY_METRICS, MALANG_ACCS, MALANG_BOTTOM, MALANG_FRIENDS, MALANG_MISSIONS, malangArt, malangName, missionDone, missionFor, nextMission, rewardName, rewardsText,
   type MalangAcc, type MalangFriend, type MalangMetrics,
 } from "@/lib/malang";
 
 type Size = "small" | "normal" | "big";
 const SIZE_SCALE: Record<Size, number> = { small: 0.75, normal: 1, big: 1.35 };
 type State = { user: string | null; friend: MalangFriend; acc: MalangAcc; metrics: MalangMetrics; friends: MalangFriend[]; accs: MalangAcc[] };
-const GUEST: State = { user: null, friend: "mochi", acc: "plain", metrics: EMPTY_METRICS, friends: ["mochi"], accs: ["plain"] };
+const GUEST: State = { user: null, friend: "mochi", acc: DEFAULT_ACC, metrics: EMPTY_METRICS, friends: BASE_FRIENDS, accs: BASE_ACCS };
 
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 const local = {
@@ -142,13 +142,22 @@ export default function MalangDock() {
     const next: State = { user: d.user, friend: d.friend, acc: d.acc, metrics: d.metrics, friends: d.unlockedFriends, accs: d.unlockedAccs };
     const seenKey = `malangSeen:${d.user}`;
     const seen = local.get<string[] | null>(seenKey, null);
-    const now = [...next.friends.map((f) => "f:" + f), ...next.accs.map((a) => "a:" + a)];
+    const doneIds = MALANG_MISSIONS.filter((m) => missionDone(m, next.metrics)).map((m) => "m:" + m.id);
+    const now = [...next.friends.map((f) => "f:" + f), ...next.accs.map((a) => "a:" + a), ...doneIds];
     if (seen) {
-      const fresh = MALANG_MISSIONS.filter((m) => missionDone(m, next.metrics) && !seen.includes((m.reward.kind === "friend" ? "f:" : "a:") + m.reward.id));
-      if (fresh.length) {
-        const r = fresh[0].reward;
+      // 새로 열린 것들을 한 번에 알려 줘요 (공유하면 친구 3명이 우르르!)
+      const fs = next.friends.filter((f) => !seen.includes("f:" + f)).map(malangName);
+      const as = next.accs.filter((a) => !seen.includes("a:" + a)).map((a) => rewardName({ kind: "acc", id: a }));
+      const knowsMissions = seen.some((k) => k.startsWith("m:")); // 예전 기록엔 미션이 없어요 → 이미 한 미션으로 축하하지 않게
+      const firstLetter = knowsMissions && doneIds.includes("m:receive1") && !seen.includes("m:receive1");
+      const who = fs.length > 1 ? `${fs.join("·")} ${fs.length}명이 한꺼번에 놀러 왔어요!` : fs.length ? `${fs[0]}가 놀러 왔어요!` : "";
+      const what = as.length ? `${as.join(" ")}${who ? "도" : "가"} 열렸어요!` : "";
+      if (who || what) {
         engineRef.current?.bounce(0.18);
-        show({ text: `🎉 ${r.kind === "friend" ? `${rewardName(r)}가 놀러 왔어요!` : `${rewardName(r)}가 열렸어요!`} 🧸에서 바꿔 볼까요?`, action: { label: "🧸 열어 보기", run: () => setOpen(true) } }, 8);
+        show({ text: `🎉 ${[who, what].filter(Boolean).join(" ")} 🧸에서 바꿔 볼까요?`, action: { label: "🧸 열어 보기", run: () => setOpen(true) } }, 9);
+      } else if (firstLetter) {
+        engineRef.current?.bounce(0.18);
+        say("🎉 첫 편지가 왔어요! 크리스마스에 열어 봐요 💌", 3.5);
       }
     }
     local.set(seenKey, now);
@@ -289,8 +298,8 @@ export default function MalangDock() {
   const text = line ?? tourText ?? bubble?.text ?? null;
   const tail = Math.round(px * 0.5 - 4); // 말풍선 오른쪽 끝에서 말랑이 머리 가운데까지
   const name = malangName(st.friend);
-  const missionOf = (kind: "friend" | "acc", id: string) => MALANG_MISSIONS.find((m) => m.reward.kind === kind && m.reward.id === id);
-  const progress = (m: NonNullable<ReturnType<typeof missionOf>>) => `${Math.min(st.metrics[m.metric], m.goal)}/${m.goal}`;
+  const missionOf = missionFor;
+  const progress = (m: (typeof MALANG_MISSIONS)[number]) => `${Math.min(st.metrics[m.metric], m.goal)}/${m.goal}`;
 
   return (
     <div className={dockClass} style={{ width: Math.round(px * 2.3), height: Math.round(px * 2.1) }}>
@@ -320,7 +329,7 @@ export default function MalangDock() {
 
           {!st.user && (
             <div className="mp-guest">
-              <span>가입하면 저를 데려가고, 미션을 하면 친구 5명과 꾸미기 3개가 더 열려요!</span>
+              <span>가입하면 저를 데려가고, 링크만 공유해도 친구 3명이 한꺼번에 놀러 와요!</span>
               <Link className="btn small" href="/signup">🎄 가입하기</Link>
             </div>
           )}
@@ -388,7 +397,7 @@ export default function MalangDock() {
                   return (
                     <li key={m.id} className={done ? "done" : ""}>
                       <span>{done ? "✅" : "⬜"} {m.title}</span>
-                      <span className="mp-reward">{done ? rewardName(m.reward) : m.goal > 1 ? `${progress(m)} · ${rewardName(m.reward)}` : rewardName(m.reward)}</span>
+                      <span className="mp-reward">{m.goal > 1 && !done ? `${progress(m)} · ` : ""}{rewardsText(m.rewards) || "🎉 축하"}</span>
                     </li>
                   );
                 })}

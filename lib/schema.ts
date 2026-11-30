@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS friends (
 CREATE TABLE IF NOT EXISTS malang (
   username    text PRIMARY KEY REFERENCES users(username) ON DELETE CASCADE,
   friend      text NOT NULL DEFAULT 'mochi',   -- 고른 말랑 친구 (lib/malang.ts)
-  acc         text NOT NULL DEFAULT 'plain',   -- 고른 꾸미기
+  acc         text NOT NULL DEFAULT 'plain',   -- 고른 꾸미기 ('plain' = 아직 안 고름 → 산타 모자, 'none' = 직접 '없음')
   shared      boolean NOT NULL DEFAULT false,  -- 내 트리 링크를 공유해 봤는지
   squish      integer NOT NULL DEFAULT 0,      -- 말랑한 횟수
   referred_by text,                            -- 누구 링크로 가입했는지 (친구 데려오기 미션)

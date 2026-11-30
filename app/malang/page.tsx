@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createMalangEngine, type MalangEngine } from "@/lib/malangEngine";
 import { malangSound } from "@/lib/malangSound";
 import { addSquish } from "@/lib/malangSquish";
-import { MALANG_ACCS, MALANG_BOTTOM, MALANG_FRIENDS, MALANG_MISSIONS, isMalangAcc, isMalangFriend, malangArt, malangName, type MalangAcc, type MalangFriend } from "@/lib/malang";
+import { BASE_ACCS, DEFAULT_ACC, MALANG_ACCS, MALANG_BOTTOM, MALANG_FRIENDS, isMalangAcc, missionFor, isMalangFriend, malangArt, malangName, type MalangAcc, type MalangFriend } from "@/lib/malang";
 
 const BGS = {
   sage: { name: "세이지", css: "linear-gradient(#eef2e6, #dbe3cc)" },
@@ -31,7 +31,7 @@ export default function MalangPlayground() {
   const [muted, setMuted] = useState(false);
   const [me, setMe] = useState<string | null>(null);
   const [okFriends, setOkFriends] = useState<MalangFriend[]>(["mochi"]);
-  const [okAccs, setOkAccs] = useState<MalangAcc[]>(["plain"]);
+  const [okAccs, setOkAccs] = useState<MalangAcc[]>(BASE_ACCS);
   const meRef = useRef<string | null>(null); meRef.current = me;
   const [msg, setMsg] = useState("");
   const lineTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -42,7 +42,7 @@ export default function MalangPlayground() {
     const q = new URLSearchParams(location.search);
     const f = q.get("friend"), a = q.get("acc");
     setFriend(isMalangFriend(f) ? f : store.get<MalangFriend>("malangPlayFriend", "mochi"));
-    setAcc(isMalangAcc(a) ? a : store.get<MalangAcc>("malangPlayAcc", "hat"));
+    setAcc(isMalangAcc(a) ? a : store.get<MalangAcc>("malangPlayAcc", DEFAULT_ACC));
     const b = store.get<string>("malangPlayBg", "night");
     setBg(b in BGS ? (b as Bg) : "night");
     const today = new Date().toDateString(), c = store.get("malangPlayCount", { d: "", n: 0 });
@@ -82,7 +82,7 @@ export default function MalangPlayground() {
   }, []);
 
   const loaded = useRef(false);
-  const showF: MalangFriend = okFriends.includes(friend) ? friend : "mochi", showA: MalangAcc = okAccs.includes(acc) ? acc : "plain";
+  const showF: MalangFriend = okFriends.includes(friend) ? friend : "mochi", showA: MalangAcc = okAccs.includes(acc) ? acc : DEFAULT_ACC;
   useEffect(() => {
     if (!readyRef.current) return;
     engineRef.current?.setArt(malangArt(showF, showA), MALANG_BOTTOM[showF], loaded.current).catch(() => {});
@@ -98,7 +98,7 @@ export default function MalangPlayground() {
   };
   // 주소로 잠긴 친구를 열려고 하면 열린 것으로
   const fOk = okFriends.includes(friend), aOk = okAccs.includes(acc);
-  const lockTitle = (kind: "friend" | "acc", id: string) => `🔒 ${MALANG_MISSIONS.find((m) => m.reward.kind === kind && m.reward.id === id)?.title ?? ""}`;
+  const lockTitle = (kind: "friend" | "acc", id: string) => `🔒 ${missionFor(kind, id)?.title ?? ""}`;
 
   const night = bg === "night";
   return (
@@ -150,7 +150,7 @@ export default function MalangPlayground() {
         ) : (
           <div className="mpl-apply">
             <Link className="btn small" href="/signup">🎄 가입하고 친구들 열기</Link>
-            <span className="mpl-msg">가입하고 미션을 하면 친구 5명과 꾸미기 3개가 열려요</span>
+            <span className="mpl-msg">가입하고 링크만 공유해도 친구 3명이 한꺼번에 놀러 와요</span>
           </div>
         )}
       </section>

@@ -30,7 +30,7 @@ export const isMalangAcc = (v: unknown): v is MalangAcc => MALANG_ACCS.some((a) 
 export const malangArt = (friend: MalangFriend, acc: MalangAcc) => `/malang/${friend}_${acc}.webp`;
 export const malangName = (friend: MalangFriend) => MALANG_FRIENDS.find((f) => f.id === friend)?.name ?? "말랑이";
 
-// ── 미션: 서비스를 쓰는 행동을 하면 친구·꾸미기가 하나씩 열려요 ──
+// ── 미션: 서비스를 쓰는 행동을 하면 친구·꾸미기가 열려요 ──
 // 숫자나 순서를 바꾸고 싶으면 여기만 고치면 돼요 (서버·화면이 같이 씁니다)
 export type MalangMetrics = {
   signup: number; // 로그인했으면 1
@@ -43,41 +43,55 @@ export type MalangMetrics = {
   squish: number; // 말랑한 횟수
 };
 
+export type MalangReward = { kind: "friend"; id: MalangFriend } | { kind: "acc"; id: MalangAcc };
 export type MalangMission = {
   id: string;
   title: string; // 설정창에 보이는 미션
   hint: string; // 말랑이가 알려 주는 말
   metric: keyof MalangMetrics;
   goal: number;
-  reward: { kind: "friend"; id: MalangFriend } | { kind: "acc"; id: MalangAcc };
+  rewards: MalangReward[]; // 한 미션에 여러 개를 줄 수 있어요 (없으면 [])
 };
 
+const F = (id: MalangFriend): MalangReward => ({ kind: "friend", id });
+const A = (id: MalangAcc): MalangReward => ({ kind: "acc", id });
+
+/** 처음부터 열려 있는 것 — 말랑산타는 🎅 산타 모자를 쓰고 등장해요 */
+export const BASE_FRIENDS: MalangFriend[] = ["mochi"];
+export const BASE_ACCS: MalangAcc[] = ["plain", "hat"];
+export const DEFAULT_ACC: MalangAcc = "hat";
+
+// 쉽고 금방 끝나게: 가입 → 트리 → 공유(제일 크게!) → 편지 쓰기 → 편지 받기
 export const MALANG_MISSIONS: MalangMission[] = [
-  { id: "signup", title: "가입하기", hint: "가입하면 저를 데려갈 수 있어요!", metric: "signup", goal: 1, reward: { kind: "friend", id: "mochi" } },
-  { id: "tree", title: "내 트리 만들기", hint: "내 트리를 만들면 진저쿠키가 놀러 와요!", metric: "tree", goal: 1, reward: { kind: "friend", id: "ginger" } },
-  { id: "share", title: "내 트리 링크 공유하기", hint: "내 트리 링크를 공유하면 산타 모자를 줄게요!", metric: "shared", goal: 1, reward: { kind: "acc", id: "hat" } },
-  { id: "write1", title: "친구 트리에 편지 1통 쓰기", hint: "친구 트리에 편지를 써 주면 트리젤리가 와요!", metric: "wrote", goal: 1, reward: { kind: "friend", id: "tree" } },
-  { id: "receive1", title: "첫 편지 받기", hint: "첫 편지를 받으면 목도리를 둘러 줄게요!", metric: "received", goal: 1, reward: { kind: "acc", id: "scarf" } },
-  { id: "save3", title: "친구 3명 ⭐ 저장하기", hint: "친구 트리 3개를 ⭐ 저장하면 방울이가 와요!", metric: "saved", goal: 3, reward: { kind: "friend", id: "ornament" } },
-  { id: "invite1", title: "내 링크로 친구 1명 가입시키기", hint: "내 링크로 친구가 가입하면 루돌프 뿔을 줄게요!", metric: "invited", goal: 1, reward: { kind: "acc", id: "antlers" } },
-  { id: "write3", title: "친구 3명에게 편지 쓰기", hint: "친구 3명에게 편지를 쓰면 별젤리가 와요!", metric: "wrote", goal: 3, reward: { kind: "friend", id: "star" } },
-  { id: "squish100", title: "말랑이 100번 말랑하기", hint: "저를 100번 말랑하면 코코아가 놀러 와요!", metric: "squish", goal: 100, reward: { kind: "friend", id: "cocoa" } },
+  { id: "signup", title: "가입하기", hint: "가입하면 저를 데려갈 수 있어요!", metric: "signup", goal: 1, rewards: [F("mochi"), A("hat")] },
+  { id: "tree", title: "내 트리 만들기", hint: "내 트리를 만들면 진저쿠키가 놀러 와요!", metric: "tree", goal: 1, rewards: [F("ginger")] },
+  { id: "share", title: "내 트리 링크 공유하기", hint: "링크를 공유하면 친구 3명이 한꺼번에 놀러 와요! 목도리도 줄게요", metric: "shared", goal: 1, rewards: [F("star"), F("cocoa"), F("ornament"), A("scarf")] },
+  { id: "write1", title: "친구 트리에 편지 1통 쓰기", hint: "친구 트리에 편지를 써 주면 트리젤리랑 루돌프 뿔을 줄게요!", metric: "wrote", goal: 1, rewards: [F("tree"), A("antlers")] },
+  { id: "receive1", title: "첫 편지 받기", hint: "링크를 보내면 친구들이 편지를 달아 줘요 💌", metric: "received", goal: 1, rewards: [] },
 ];
 
 export const EMPTY_METRICS: MalangMetrics = { signup: 0, tree: 0, shared: 0, wrote: 0, received: 0, saved: 0, invited: 0, squish: 0 };
 
 export const missionDone = (m: MalangMission, x: MalangMetrics) => x[m.metric] >= m.goal;
 
-/** 지금 열린 친구·꾸미기 (말랑산타와 '없음'은 언제나 열려 있어요 — 로그인 전엔 만지기만) */
+/** 지금 열린 친구·꾸미기 (말랑산타·없음·산타 모자는 언제나 열려 있어요 — 로그인 전엔 만지기만) */
 export function malangUnlocked(x: MalangMetrics): { friends: Set<MalangFriend>; accs: Set<MalangAcc> } {
-  const friends = new Set<MalangFriend>(["mochi"]), accs = new Set<MalangAcc>(["plain"]);
-  for (const m of MALANG_MISSIONS) if (missionDone(m, x)) {
-    if (m.reward.kind === "friend") friends.add(m.reward.id); else accs.add(m.reward.id);
-  }
+  const friends = new Set<MalangFriend>(BASE_FRIENDS), accs = new Set<MalangAcc>(BASE_ACCS);
+  for (const m of MALANG_MISSIONS) if (missionDone(m, x))
+    for (const r of m.rewards) { if (r.kind === "friend") friends.add(r.id); else accs.add(r.id); }
   return { friends, accs };
 }
 
 /** 아직 안 끝난 다음 미션 */
 export const nextMission = (x: MalangMetrics) => MALANG_MISSIONS.find((m) => !missionDone(m, x)) ?? null;
-export const rewardName = (r: MalangMission["reward"]) =>
+export const rewardName = (r: MalangReward) =>
   r.kind === "friend" ? malangName(r.id) : (MALANG_ACCS.find((a) => a.id === r.id)?.name ?? "");
+/** 보상 여러 개를 한 줄로: "별젤리·코코아·방울이 + 🧣 목도리" */
+export const rewardsText = (rs: MalangReward[]) => {
+  const f = rs.filter((r) => r.kind === "friend").map(rewardName).join("·");
+  const a = rs.filter((r) => r.kind === "acc").map(rewardName).join(" ");
+  return [f, a].filter(Boolean).join(" + ");
+};
+/** 이 친구·꾸미기를 주는 미션 */
+export const missionFor = (kind: MalangReward["kind"], id: string) =>
+  MALANG_MISSIONS.find((m) => m.rewards.some((r) => r.kind === kind && r.id === id));

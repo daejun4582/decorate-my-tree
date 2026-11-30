@@ -2,7 +2,10 @@
 import { NextResponse } from "next/server";
 import { currentUsername, getUser } from "@/lib/auth";
 import { getMalang, malangCounts, updateMalang } from "@/lib/db";
-import { isMalangAcc, isMalangFriend, malangUnlocked, type MalangAcc, type MalangFriend, type MalangMetrics } from "@/lib/malang";
+import { DEFAULT_ACC, isMalangAcc, isMalangFriend, malangUnlocked, type MalangAcc, type MalangFriend, type MalangMetrics } from "@/lib/malang";
+
+/** 사용자가 직접 '없음'을 골랐을 때 저장하는 값 (DB 기본값 "plain" 과 구분해요) */
+const ACC_NONE = "none";
 
 async function state(username: string, hasTree: boolean) {
   const [m, c] = await Promise.all([getMalang(username), malangCounts(username)]);
@@ -13,7 +16,8 @@ async function state(username: string, hasTree: boolean) {
   const { friends, accs } = malangUnlocked(metrics);
   // 고른 게 (예전 기록이라) 잠겨 있으면 열린 것으로
   const friend: MalangFriend = isMalangFriend(m.friend) && friends.has(m.friend) ? m.friend : "mochi";
-  const acc: MalangAcc = isMalangAcc(m.acc) && accs.has(m.acc) ? m.acc : "plain";
+  // 꾸미기: 저장된 "plain" 은 예전 기본값이라 🎅 산타 모자로 보여 줘요. 직접 '없음'을 고르면 "none" 으로 저장해요
+  const acc: MalangAcc = m.acc === ACC_NONE ? "plain" : isMalangAcc(m.acc) && m.acc !== "plain" && accs.has(m.acc) ? m.acc : DEFAULT_ACC;
   return { friend, acc, metrics, unlockedFriends: [...friends], unlockedAccs: [...accs] };
 }
 
@@ -39,7 +43,7 @@ export async function PATCH(req: Request) {
   }
   if (isMalangAcc(body.acc)) {
     if (!cur.unlockedAccs.includes(body.acc)) return NextResponse.json({ error: "아직 잠겨 있어요." }, { status: 403 });
-    patch.acc = body.acc;
+    patch.acc = body.acc === "plain" ? ACC_NONE : body.acc;
   }
   if (body.shared === true) patch.shared = true;
   // 한 번에 너무 많이 더하지 못하게 (말랑 버튼을 막 누르는 건 괜찮아요)
