@@ -204,3 +204,72 @@ export async function listFriends(owner: string): Promise<Friend[]> {
     ORDER BY f.saved DESC, u.nickname`) as { username: string; nickname: string; has_tree: boolean; saved: boolean; wrote: boolean }[];
   return rows.map((r) => ({ username: r.username, nickname: r.nickname, saved: r.saved, wrote: r.wrote, hasTree: r.has_tree }));
 }
+
+// ── 말랑 친구 (내 비서) + 미션 ────────────────────────────────
+export type MalangRec = { friend: string; acc: string; shared: boolean; squish: number; referredBy: string | null };
+const MALANG_DEFAULT: MalangRec = { friend: "mochi", acc: "plain", shared: false, squish: 0, referredBy: null };
+
+export async function getMalang(username: string): Promise<MalangRec> {
+  if (!usingPostgres) return { ...MALANG_DEFAULT, ...((await readJSON<Partial<MalangRec>>(`malang/${username}.json`)) ?? {}) };
+  const sql = await db();
+  const rows = (await sql`SELECT friend, acc, shared, squish, referred_by FROM malang WHERE username = ${username}`) as {
+    friend: string; acc: string; shared: boolean; squish: number; referred_by: string | null;
+  }[];
+  const r = rows[0];
+  return r ? { friend: r.friend, acc: r.acc, shared: r.shared, squish: r.squish, referredBy: r.referred_by } : { ...MALANG_DEFAULT };
+}
+
+/** 말랑 기록 바꾸기. squishAdd 는 더할 횟수, shared 는 한 번 true 면 유지 */
+export async function updateMalang(
+  username: string,
+  p: { friend?: string; acc?: string; shared?: boolean; squishAdd?: number; referredBy?: string },
+): Promise<MalangRec> {
+  if (!usingPostgres) {
+    const cur = await getMalang(username);
+    const next: MalangRec = {
+      friend: p.friend ?? cur.friend,
+      acc: p.acc ?? cur.acc,
+      shared: cur.shared || !!p.shared,
+      squish: cur.squish + Math.max(0, p.squishAdd ?? 0),
+      referredBy: cur.referredBy ?? p.referredBy ?? null,
+    };
+    await writeJSON(`malang/${username}.json`, next);
+    return next;
+  }
+  const sql = await db();
+  const rows = (await sql`
+    INSERT INTO malang (username, friend, acc, shared, squish, referred_by)
+    VALUES (${username}, ${p.friend ?? "mochi"}, ${p.acc ?? "plain"}, ${!!p.shared}, ${Math.max(0, p.squishAdd ?? 0)}, ${p.referredBy ?? null})
+    ON CONFLICT (username) DO UPDATE SET
+      friend = COALESCE(${p.friend ?? null}, malang.friend),
+      acc = COALESCE(${p.acc ?? null}, malang.acc),
+      shared = malang.shared OR EXCLUDED.shared,
+      squish = malang.squish + EXCLUDED.squish,
+      referred_by = COALESCE(malang.referred_by, EXCLUDED.referred_by)
+    RETURNING friend, acc, shared, squish, referred_by`) as { friend: string; acc: string; shared: boolean; squish: number; referred_by: string | null }[];
+  const r = rows[0];
+  return { friend: r.friend, acc: r.acc, shared: r.shared, squish: r.squish, referredBy: r.referred_by };
+}
+
+/** 미션 숫자: 편지 써 준 친구 수 / 받은 편지 수 / ⭐ 저장한 친구 수 / 내 링크로 가입한 사람 수 */
+export async function malangCounts(username: string): Promise<{ wrote: number; received: number; saved: number; invited: number }> {
+  if (!usingPostgres) {
+    const friends = (await readJSON<FriendRec[]>(`friends/${username}.json`)) ?? [];
+    const letters = await readAll<Letter & { fromUser?: string }>(`letters/${username}/`);
+    const all = await readAll<MalangRec & { username?: string }>("malang/");
+    return {
+      wrote: friends.filter((f) => f.wrote).length,
+      received: letters.filter((l) => l.fromUser !== username).length,
+      saved: friends.filter((f) => f.saved).length,
+      invited: all.filter((m) => m.referredBy === username).length,
+    };
+  }
+  const sql = await db();
+  const [r] = (await sql`
+    SELECT
+      (SELECT count(*) FROM friends WHERE owner = ${username} AND wrote)::int AS wrote,
+      (SELECT count(*) FROM letters WHERE owner = ${username} AND from_user IS DISTINCT FROM ${username})::int AS received,
+      (SELECT count(*) FROM friends WHERE owner = ${username} AND saved)::int AS saved,
+      (SELECT count(*) FROM malang WHERE referred_by = ${username})::int AS invited`) as { wrote: number; received: number; saved: number; invited: number }[];
+  return r;
+}

@@ -150,6 +150,8 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
     e.preventDefault(); e.stopPropagation();
     touches.set(e.pointerId, { u: uv.u, v: uv.v, sx: p.x, sy: p.y, dx: 0, dy: 0, lx: p.x, ly: p.y, time: performance.now(), stretched: false });
     document.body.style.cursor = "grabbing";
+    document.body.style.userSelect = "none"; // 끄는 동안 글자가 선택되지 않게
+    window.getSelection()?.removeAllRanges();
     malangSound.press(); buzz(10);
     opts.onGrab?.();
   };
@@ -178,7 +180,7 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
     const held = Math.min(1, (performance.now() - q.time) / 650), dist = Math.hypot(q.dx, q.dy), pulled = Math.min(1, dist / (S * 0.8));
     impact = Math.max(impact, 0.03 + 0.07 * Math.max(pulled, held * 0.6));
     malangSound.release(pulled); buzz([6, 20, 10]);
-    if (!touches.size) { document.body.style.cursor = ""; hovering = false; }
+    if (!touches.size) { document.body.style.cursor = ""; document.body.style.userSelect = ""; hovering = false; }
     opts.onRelease?.(dist > 6);
   };
   // 잡은 상태에서 손가락이 화면 밖으로 나가거나 창이 바뀌어도 놓아지게
@@ -296,7 +298,7 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
       window.removeEventListener("pointercancel", onUp, { capture: true });
       window.removeEventListener("blur", releaseAll);
       window.removeEventListener("touchmove", blockTouch);
-      if (touches.size || hovering) document.body.style.cursor = "";
+      if (touches.size || hovering) { document.body.style.cursor = ""; document.body.style.userSelect = ""; }
       if (gl) { if (tex) gl.deleteTexture(tex); (gl.getExtension("WEBGL_lose_context") as { loseContext(): void } | null)?.loseContext(); }
       shadowCv.remove(); cv.remove();
     },

@@ -2,13 +2,13 @@
 // 트리 보기 + 편지 달기 화면 ("내 트리를 꾸며조!" 링크를 누르면 열리는 곳)
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import TreeScene from "@/components/TreeScene";
 import ModelThumb from "@/components/ModelThumb";
 import { LETTER_ORNAMENTS } from "@/lib/ornaments";
 import { LETTER_SIZES } from "@/lib/types";
 import { pushRecent } from "@/lib/recent";
-import SantaCompanion from "@/components/SantaCompanion";
+import { malangBus } from "@/lib/malangBus";
 import { PAPERS, getPaper } from "@/lib/papers";
 import type { PublicLetter, TreeConfig } from "@/lib/types";
 
@@ -54,6 +54,22 @@ export default function TreePage() {
     if (data && !data.isOwner) pushRecent({ username: data.owner.username, nickname: data.owner.nickname });
   }, [data]);
 
+  // 말랑 비서에게 지금 트리 정보를 알려 줘요 (말풍선·버튼에 써요)
+  useEffect(() => {
+    if (!data) return;
+    malangBus.setTree({
+      ownerNickname: data.owner.nickname,
+      isOwner: data.isOwner,
+      letterCount: data.letters.length,
+      canRead: data.canRead,
+      dday: dDay(data.openDate),
+      onWrite: () => setWriting(true),
+      onShare: () => void shareRef.current(),
+    });
+  }, [data]);
+  useEffect(() => () => malangBus.setTree(null), []);
+  const shareRef = useRef<() => Promise<void>>(async () => {});
+
   async function toggleFriend() {
     if (!friend.loggedIn) return flash("로그인하면 친구를 저장할 수 있어요 🙂");
     const res = friend.saved
@@ -61,6 +77,7 @@ export default function TreePage() {
       : await fetch("/api/friends", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username }) });
     if (!res.ok) return flash((await res.json().catch(() => ({}))).error ?? "다시 시도해주세요.");
     setFriend({ loggedIn: true, saved: !friend.saved });
+    malangBus.refresh();
     flash(friend.saved ? "친구 목록에서 뺐어요" : "⭐ 친구 목록에 추가했어요!");
   }
 
@@ -70,7 +87,12 @@ export default function TreePage() {
   };
 
   async function share() {
-    const url = location.href;
+    // 내 링크엔 내 아이디(ref)를 붙여요 → 이 링크로 친구가 가입하면 '친구 데려오기' 미션
+    const url = `${location.origin}/tree/${username}${data?.isOwner ? `?ref=${encodeURIComponent(username)}` : ""}`;
+    if (data?.isOwner) {
+      fetch("/api/malang", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: true }) })
+        .then(() => malangBus.refresh()).catch(() => {});
+    }
     if (navigator.share) {
       try {
         await navigator.share({ title: "내 트리를 꾸며조! 🎄", text: `${data!.owner.nickname}의 트리에 편지를 달아줘!`, url });
@@ -80,6 +102,8 @@ export default function TreePage() {
     await navigator.clipboard.writeText(url);
     flash("🔗 링크를 복사했어요! 친구에게 보내보세요");
   }
+
+  shareRef.current = share;
 
   async function logout() {
     await fetch("/api/logout", { method: "POST" });
@@ -104,20 +128,6 @@ export default function TreePage() {
   return (
     <main className="stage">
       <TreeScene tree={tree} letters={letters} mode="view" onLetterClick={setReading} />
-
-      {tree.mascot && (
-        <SantaCompanion
-          ownerNickname={owner.nickname}
-          isOwner={isOwner}
-          letterCount={letters.length}
-          canRead={canRead}
-          dday={dd}
-          friend={tree.mascotFriend}
-          acc={tree.mascotAcc}
-          onWrite={() => setWriting(true)}
-          onShare={share}
-        />
-      )}
 
       <header className="topbar">
         <div>
@@ -169,6 +179,8 @@ export default function TreePage() {
             setWriting(false);
             flash("💌 편지를 달았어요!");
             await load();
+            malangBus.refresh(); // '편지 쓰기' 미션 확인
+            malangBus.say("편지 써 줘서 고마워요! 💌");
           }}
         />
       )}

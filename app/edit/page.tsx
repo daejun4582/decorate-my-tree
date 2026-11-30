@@ -241,11 +241,6 @@ export default function EditPage() {
           <div className="row"><label><input className="switch" type="checkbox" checked={tree.snow} onChange={(e) => update({ snow: e.target.checked })} /> 눈 내리기</label></div>
         </section>
 
-        <section>
-          <h3>🧸 말랑 친구</h3>
-          <div className="row"><label><input className="switch" type="checkbox" checked={tree.mascot} onChange={(e) => update({ mascot: e.target.checked })} /> 화면 구석에 보이기 <span className="note" style={{ margin: 0 }}>(인사하고 안내해요, 꾹 누르면 말랑!)</span></label></div>
-          <p className="note">친구 고르기·꾸미기(산타 모자·목도리·루돌프 뿔)는 내 트리 화면에서 말랑이 발밑 🧸 버튼으로 바꿀 수 있어요.</p>
-        </section>
 
         <section>
           <h3>🎁 방 꾸미기 ({tree.decorations.length}개)</h3>

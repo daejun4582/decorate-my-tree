@@ -10,11 +10,15 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
+  const signup = mode === "signup";
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+    // 친구 링크로 들어왔으면(말랑 비서가 기억해 둔 ?ref=) 가입할 때 같이 보내요 → 데려온 친구의 미션
+    let ref: string | undefined;
+    try { const r = JSON.parse(localStorage.getItem("malangRef") ?? "null"); if (r && Date.now() - r.t < 7 * 864e5) ref = r.u; } catch { /* 없음 */ }
+    const res = await fetch(`/api/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, ...(signup ? { ref } : {}) }) });
     const data = await res.json();
     setBusy(false);
     if (!res.ok) return setError(data.error ?? "문제가 생겼어요.");
@@ -22,7 +26,6 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
     router.refresh();
   }
 
-  const signup = mode === "signup";
   return (
     <main className="center">
       <form className="card" onSubmit={submit}>

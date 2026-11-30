@@ -40,6 +40,18 @@ CREATE TABLE IF NOT EXISTS friends (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (owner, friend)
 );
+
+-- 내 말랑 친구 (어디서나 따라다니는 비서) + 미션 기록
+CREATE TABLE IF NOT EXISTS malang (
+  username    text PRIMARY KEY REFERENCES users(username) ON DELETE CASCADE,
+  friend      text NOT NULL DEFAULT 'mochi',   -- 고른 말랑 친구 (lib/malang.ts)
+  acc         text NOT NULL DEFAULT 'plain',   -- 고른 꾸미기
+  shared      boolean NOT NULL DEFAULT false,  -- 내 트리 링크를 공유해 봤는지
+  squish      integer NOT NULL DEFAULT 0,      -- 말랑한 횟수
+  referred_by text,                            -- 누구 링크로 가입했는지 (친구 데려오기 미션)
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS malang_ref_idx ON malang (referred_by);
 `;
 
 /** 이미 만들어진 DB에 나중에 추가한 칼럼들 (여러 번 실행해도 안전) */
@@ -48,4 +60,4 @@ export const MIGRATIONS = [
   "ALTER TABLE letters ADD COLUMN IF NOT EXISTS from_user text",
 ];
 /** 이 테이블이 있으면 스키마·마이그레이션이 다 끝난 거예요 (새 표를 추가하면 여기를 바꿔요) */
-export const SCHEMA_MARKER = "public.friends";
+export const SCHEMA_MARKER = "public.malang";
