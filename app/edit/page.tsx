@@ -234,7 +234,10 @@ export default function EditPage() {
               {!usesOwnStar(tree.treeModel) && <input type="color" value={tree.starColor} onChange={(e) => update({ starColor: e.target.value })} />}
             </div>
           )}
-          <div className="row"><label><input className="switch" type="checkbox" checked={tree.lights} onChange={(e) => update({ lights: e.target.checked })} /> 반짝이 전구</label></div>
+          <div className="row"><label><input className="switch" type="checkbox" checked={tree.lights} onChange={(e) => update({ lights: e.target.checked })} /> {isPastel ? "광택 방울" : "반짝이 전구"}</label></div>
+          {isPastel && (
+            <div className="row"><label><input className="switch" type="checkbox" checked={tree.pastelBase} onChange={(e) => update({ pastelBase: e.target.checked })} /> 눈 구름 받침 <span className="note" style={{ margin: 0 }}>(끄면 나무 밑동이 보여요)</span></label></div>
+          )}
           <div className="row"><label><input className="switch" type="checkbox" checked={tree.snow} onChange={(e) => update({ snow: e.target.checked })} /> 눈 내리기</label></div>
         </section>
 

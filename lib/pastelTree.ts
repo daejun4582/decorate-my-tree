@@ -93,9 +93,10 @@ const LAYERS: Layer[] = [
 export const PASTEL_TOP = LAYERS[3].y + LAYERS[3].h;
 
 /** 말랑한 층 하나: 위는 원뿔, 밑단은 반원으로 말리고 물결처럼 늘어져요 */
-function puffyLayer({ rTop, rBot, h, lip, lobes }: Layer) {
+function puffyLayer({ rTop, rBot, h, lip, lobes }: Layer, isTop: boolean) {
   const coneEnd = 0.72, roundEnd = 0.93;
-  return new ParametricGeometry((u, v, out) => {
+  const SLICES = 96, STACKS = 40;
+  const geo = new ParametricGeometry((u, v, out) => {
     const th = u * Math.PI * 2;
     const wave = Math.sin(lobes * th);
     let r: number, y: number;
@@ -117,7 +118,45 @@ function puffyLayer({ rTop, rBot, h, lip, lobes }: Layer) {
     r *= 1 + 0.075 * wave * w;
     y -= 0.09 * (1 - wave) * w;
     out.set(Math.cos(th) * r, y, Math.sin(th) * r);
-  }, 96, 40);
+  }, SLICES, STACKS);
+
+  // 가짜 그늘(AO): 접히고 가려지는 곳을 살짝 어둡게 → 조명과 상관없이 말랑한 입체감
+  //  - 층 꼭대기: 윗층 밑단에 덮여서 그늘 (맨 위 층은 제외)
+  //  - 말린 밑단 아래쪽 절반 → 점점 어둡게,  밑면 → 가장 어둡게
+  const ao = (v: number) => {
+    if (v <= coneEnd) {
+      const t = v / coneEnd;
+      return isTop ? 1 : THREE.MathUtils.lerp(0.62, 1, THREE.MathUtils.smoothstep(t, 0, 0.22));
+    }
+    if (v <= roundEnd) {
+      const s = (v - coneEnd) / (roundEnd - coneEnd);
+      return THREE.MathUtils.lerp(1, 0.68, THREE.MathUtils.smoothstep(s, 0.45, 1));
+    }
+    return 0.55;
+  };
+  const count = geo.attributes.position.count;
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i <= STACKS; i++) {
+    const k = ao(i / STACKS);
+    for (let j = 0; j <= SLICES; j++) colors.set([k, k, k], (i * (SLICES + 1) + j) * 3);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+/** 나무 밑동: 아래가 살짝 퍼진 둥근 기둥 */
+function trunkGeometry(height: number) {
+  const pts = [
+    new THREE.Vector2(0.0, 0),
+    new THREE.Vector2(0.44, 0),
+    new THREE.Vector2(0.47, 0.04),
+    new THREE.Vector2(0.4, 0.14),
+    new THREE.Vector2(0.33, 0.32),
+    new THREE.Vector2(0.3, height - 0.05),
+    new THREE.Vector2(0.27, height),
+    new THREE.Vector2(0.0, height),
+  ];
+  return new THREE.LatheGeometry(pts, 40);
 }
 
 /** 높이 y에서 트리 바깥 반지름 (대략) */
@@ -147,18 +186,24 @@ function puffyStar(color: string) {
  * 파스텔 클레이 트리 만들기 (높이 약 4.6, 바닥 y=0)
  * 층 메시는 userData.surface = true (편지 장식이 붙는 곳)
  */
-export function buildPastelTree(paletteKey: string, showStar = true, baubles = true): THREE.Group {
+export function buildPastelTree(paletteKey: string, showStar = true, baubles = true, snowBase = true): THREE.Group {
   const P = PASTEL_PALETTES[resolvePalette(paletteKey)];
-  const g = new THREE.Group();
+  const root = new THREE.Group();
+  // 눈 받침이 없으면 나무를 조금 올려서 밑동이 보이게
+  const lift = snowBase ? 0 : 0.8;
+  const g = new THREE.Group(); // 나무 윗부분 (층·가랜드·방울·별)
+  g.position.y = lift;
+  root.add(g);
 
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.8, 32), clay(P.trunk));
-  trunk.position.y = 0.4;
-  trunk.castShadow = true;
+  const trunk = new THREE.Mesh(trunkGeometry(0.85 + lift), clay(P.trunk, { sheen: 0.15, clearcoat: 0.1, roughness: 0.6 }));
+  trunk.castShadow = trunk.receiveShadow = true;
   trunk.userData.surface = true;
-  g.add(trunk);
+  root.add(trunk);
 
   LAYERS.forEach((L, i) => {
-    const m = new THREE.Mesh(puffyLayer(L), clay(P.layers[i]));
+    // 층 재질: 광택(sheen·clearcoat)을 줄여야 그늘이 살아나요 + 가짜 그늘(vertexColors)
+    const mat = clay(P.layers[i], { sheen: 0.15, clearcoat: 0.15, clearcoatRoughness: 0.5, roughness: 0.55, vertexColors: true });
+    const m = new THREE.Mesh(puffyLayer(L, i === LAYERS.length - 1), mat);
     m.position.y = L.y;
     m.castShadow = m.receiveShadow = true;
     m.userData.surface = true;
@@ -194,7 +239,8 @@ export function buildPastelTree(paletteKey: string, showStar = true, baubles = t
     }
   }
 
-  // 구름 같은 눈 받침
+  // 구름 같은 눈 받침 (옵션)
+  if (snowBase) {
   const cloudMat = clay("#fbf6fb", { sheen: 1, clearcoat: 0.12, roughness: 0.55 });
   const blob = new THREE.SphereGeometry(1, 40, 20);
   for (let i = 0; i < 12; i++) {
@@ -204,14 +250,15 @@ export function buildPastelTree(paletteKey: string, showStar = true, baubles = t
     m.scale.set(1.0, 0.32, 1.0);
     m.receiveShadow = true;
     m.userData.floor = true;
-    g.add(m);
+    root.add(m);
   }
   const cloud = new THREE.Mesh(blob, cloudMat);
   cloud.scale.set(2.25, 0.34, 2.25);
   cloud.position.y = 0.04;
   cloud.receiveShadow = true;
   cloud.userData.floor = true;
-  g.add(cloud);
+  root.add(cloud);
+  }
 
   if (showStar) {
     const star = puffyStar(P.star);
@@ -221,5 +268,5 @@ export function buildPastelTree(paletteKey: string, showStar = true, baubles = t
     star.userData.keepRound = true;
     g.add(star);
   }
-  return g;
+  return root;
 }

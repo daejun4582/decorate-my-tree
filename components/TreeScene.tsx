@@ -169,15 +169,17 @@ export default function TreeScene(props: Props) {
       hemi.groundColor.set(theme.hemiGround);
       hemi.intensity = theme.hemi;
       // 파스텔 트리는 시제품처럼 하얀 스튜디오 빛 (색이 바래지 않게)
-      sun.intensity = isPastel ? 1.15 : theme.moon;
+      sun.intensity = isPastel ? 1.3 : theme.moon;
       sun.color.set(isPastel ? "#fff8f0" : theme.kind === "outdoor" ? "#dfe4ff" : "#fff6ea");
       if (isPastel) {
+        // 그늘을 채우는 빛은 약하게 + 중립 회색 (라벤더면 분홍·보라·하늘색 그늘이 안 보여요)
         hemi.color.set("#ffffff");
-        hemi.groundColor.set("#d8c8f0");
-        hemi.intensity = 0.9;
+        hemi.groundColor.set("#b9b6bd");
+        hemi.intensity = 0.45;
       }
-      scene.environmentIntensity = isPastel ? 0.75 : 0.55;
-      renderer.toneMappingExposure = isPastel ? 0.95 : 1.05; // 파스텔은 살짝 낮춰서 층 색 차이가 보이게
+      // 파스텔은 전체 빛을 줄여서 밝은 색도 하얗게 뭉개지지 않고 그늘이 보이게 (빛:그늘 약 3~4:1)
+      scene.environmentIntensity = isPastel ? 0.35 : 0.55;
+      renderer.toneMappingExposure = 1.0;
       fireLevel = isPastel ? theme.fire * 0.3 : theme.fire;
       selBox = null;
       decoObjs = new Map();
@@ -186,7 +188,7 @@ export default function TreeScene(props: Props) {
 
       // ── 트리 ──
       const treeObj = isPastel
-        ? buildPastelTree(tree.pastelPalette, tree.showStar, tree.lights)
+        ? buildPastelTree(tree.pastelPalette, tree.showStar, tree.lights, tree.pastelBase)
         : (treeFile && isLoaded(treeFile) && cloneModel(treeFile, tree.treeColor, { scale: 1 })) ||
           (treeFile && !wasTried(treeFile) ? null : buildBasicTree(tree)); // KayKit 불러오는 중이면 잠깐 비워둠
       const surfaces: THREE.Object3D[] = [];

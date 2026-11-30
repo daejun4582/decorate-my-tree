@@ -18,6 +18,7 @@ export type TreeConfig = {
   treeModel: string; // KayKit 트리 모델 key (lib/asset-manifest.json), 없으면 기본 도형 트리
   treeColor: string; // KayKit 트리에선 흰색 = 원래 색, 다른 색 = 그 색을 곱해요
   pastelPalette: string; // 파스텔 클레이 트리 색 조합 (lib/pastelTree.ts)
+  pastelBase: boolean; // 파스텔 트리 아래 눈 구름 받침 (끄면 나무 밑동이 보여요)
   trunkColor: string;
   treeHeight: number; // 0.7 ~ 1.4
   treeWidth: number; // 0.7 ~ 1.4
@@ -49,6 +50,7 @@ export const DEFAULT_TREE: TreeConfig = {
   treeModel: "pastel_clay", // 새로 가입하면 파스텔 클레이 트리 (KayKit 트리도 고를 수 있어요)
   treeColor: "#ffffff",
   pastelPalette: "lavender",
+  pastelBase: true,
   trunkColor: "#7a4a2a",
   treeHeight: 1,
   treeWidth: 1,
@@ -75,6 +77,7 @@ export function sanitizeTree(input: unknown): TreeConfig {
     title: String(t.title ?? d.title).slice(0, 30) || d.title,
     treeModel: typeof t.treeModel === "string" && /^[a-z0-9_]{1,60}$/.test(t.treeModel) ? t.treeModel : d.treeModel,
     treeColor: color(t.treeColor, d.treeColor),
+    pastelBase: t.pastelBase !== false,
     pastelPalette: typeof t.pastelPalette === "string" && /^[a-z]{1,20}$/.test(t.pastelPalette) ? t.pastelPalette : d.pastelPalette,
     trunkColor: color(t.trunkColor, d.trunkColor),
     treeHeight: clamp(t.treeHeight, 0.7, 1.4, 1),

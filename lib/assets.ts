@@ -35,7 +35,7 @@ const PROC_PASTEL = "proc:pastel";
 /** 기본 트리로 고를 수 있는 모델 (파스텔 클레이, 빈 트리를 맨 앞에) */
 export const TREE_MODELS: ModelInfo[] = [
   { key: PASTEL_TREE_KEY, name: "파스텔 클레이", file: PROC_PASTEL, category: "tree" as const },
-  ...(PLAIN_BASE ? [{ key: PLAIN_TREE_KEY, name: "빈 트리 (추천)", file: PLAIN_BASE.file + PLAIN_SUFFIX, category: "tree" as const }] : []),
+  ...(PLAIN_BASE ? [{ key: PLAIN_TREE_KEY, name: "빈 트리", file: PLAIN_BASE.file + PLAIN_SUFFIX, category: "tree" as const }] : []),
   ...MODELS.filter((m) => m.category === "tree"),
 ];
 
