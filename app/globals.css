@@ -313,3 +313,19 @@ button, input, textarea, select { font: inherit; }
 .mp-missions li.done { background: #eaf6ea; color: #4b6b4b; }
 .mp-reward { color: #a2557a; white-space: nowrap; }
 .mp-missions li.done .mp-reward { color: #4b6b4b; }
+
+.hero-sub { display: inline-block; margin: -4px auto 10px; padding: 5px 14px; border-radius: 999px; background: rgba(255,255,255,.1); font-size: 14px; }
+
+/* 공유창 */
+.share-sheet { display: grid; gap: 12px; max-width: 420px; }
+.share-sheet h2 { margin: 0; font-family: var(--font-title); }
+.share-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.share-btn { display: grid; justify-items: center; gap: 4px; padding: 12px 6px; border-radius: 16px; border: 0; background: #f1ecf4; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.share-btn span { font-size: 24px; }
+.share-btn.kakao { background: #fee500; color: #191600; }
+.share-btn:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
+.share-qr { display: flex; gap: 12px; align-items: center; background: #f6f2f9; border-radius: 16px; padding: 10px; }
+.share-qr img { border-radius: 10px; background: #fff; flex: none; }
+.share-qr .note { margin: 4px 0 8px; }
+.share-url { font-size: 12px; opacity: .7; word-break: break-all; }
+.share-sheet .btn.ghost { background: #efe8f2; color: #3a2f52; box-shadow: none; }

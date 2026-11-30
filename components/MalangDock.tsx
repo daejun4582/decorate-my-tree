@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { createMalangEngine, type MalangEngine } from "@/lib/malangEngine";
 import { malangSound } from "@/lib/malangSound";
 import { addSquish } from "@/lib/malangSquish";
+import { malangBgm } from "@/lib/malangBgm";
 import { useMalangTree } from "@/lib/malangBus";
 import { openDate } from "@/lib/types";
 import {
@@ -90,6 +91,7 @@ export default function MalangDock() {
   const [head, setHead] = useState(160);
   const [msg, setMsg] = useState("");
   const [tour, setTour] = useState<number | null>(null);
+  const [bgm, setBgm] = useState({ on: false, title: "" });
   const tourRef = useRef(tour); tourRef.current = tour;
   const timers = useRef<{ b?: ReturnType<typeof setTimeout>; l?: ReturnType<typeof setTimeout> }>({});
   const onPlayground = pathname.startsWith("/malang");
@@ -155,7 +157,11 @@ export default function MalangDock() {
     window.addEventListener("malang:refresh", onRefresh);
     window.addEventListener("malang:say", onSay);
     window.addEventListener("focus", onRefresh);
+    const unBgm = malangBgm.subscribe((on, title) => setBgm({ on, title }));
+    const resume = () => { if (malangBgm.wanted && !malangBgm.on) malangBgm.set(true); window.removeEventListener("pointerdown", resume); };
+    window.addEventListener("pointerdown", resume);
     return () => {
+      unBgm(); window.removeEventListener("pointerdown", resume);
       mq.removeEventListener("change", onMq);
       window.removeEventListener("malang:refresh", onRefresh);
       window.removeEventListener("malang:say", onSay);
@@ -352,6 +358,10 @@ export default function MalangDock() {
               <button key={s} className={`mp-chip ${size === s ? "on" : ""}`} aria-pressed={size === s} onClick={() => changeSize(s)}>{s === "small" ? "작게" : s === "normal" ? "보통" : "크게"}</button>
             ))}
             <button className="mp-chip" onClick={() => { setHidden(true); setOpen(false); local.set("malangHidden", true); }}>🙈 숨기기</button>
+          </div>
+          <div className="mp-chips">
+            <button className={`mp-chip ${bgm.on ? "on" : ""}`} aria-pressed={bgm.on} onClick={() => malangBgm.set(!bgm.on)}>{bgm.on ? "🎵 캐럴 켜짐" : "🎵 캐럴 틀기"}</button>
+            {bgm.on && <button className="mp-chip" onClick={() => malangBgm.next()} title="다음 곡">⏭ {bgm.title}</button>}
           </div>
           <Link className="btn mp-play" href="/malang" onClick={() => setOpen(false)}>🎮 말랑 놀이터에서 크게 만지기</Link>
         </div>
