@@ -76,3 +76,9 @@ export async function currentUsername(): Promise<string | null> {
   if (sig.length !== expected.length) return null;
   return timingSafeEqual(Buffer.from(sig), Buffer.from(expected)) ? name : null;
 }
+
+/** 운영자 아이디들 — 환경 변수 ADMIN_USERS="아이디1,아이디2" (없으면 운영자 없음) */
+export function isAdmin(username: string | null): boolean {
+  if (!username) return false;
+  return (process.env.ADMIN_USERS ?? "").split(",").map((u) => u.trim().toLowerCase()).filter(Boolean).includes(username);
+}

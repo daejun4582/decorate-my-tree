@@ -93,6 +93,19 @@ export async function createUser(u: User): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** 비밀번호 바꾸기 (운영자 재설정). 없는 아이디면 null, 있으면 닉네임 */
+export async function setUserPassword(username: string, salt: string, hash: string): Promise<string | null> {
+  if (!usingPostgres) {
+    const u = await readJSON<User>(`users/${username}.json`);
+    if (!u) return null;
+    await writeJSON(`users/${username}.json`, { ...u, salt, hash });
+    return u.nickname;
+  }
+  const sql = await db();
+  const rows = (await sql`UPDATE users SET salt = ${salt}, hash = ${hash} WHERE username = ${username} RETURNING nickname`) as { nickname: string }[];
+  return rows[0]?.nickname ?? null;
+}
+
 /** 트리를 만든 친구 목록 (이름순) */
 export async function listUsersWithTree(): Promise<{ username: string; nickname: string }[]> {
   if (!usingPostgres) {

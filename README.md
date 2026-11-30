@@ -77,6 +77,14 @@ http://localhost:3000 — `DATABASE_URL` 이 없으면 데이터가 `.data/` 폴
    | `LETTER_OPEN_DATE` | (선택) 편지 열람일. 테스트할 땐 지난 날짜 예: `2026-11-01T00:00:00+09:00` |
 4. Redeploy
 
+## 🔑 운영자: 비밀번호 재설정
+
+비밀번호는 scrypt 해시로만 저장돼서 원래 비밀번호는 아무도 알 수 없어요. 잊은 회원에게는 새 비밀번호를 정해 줘요.
+
+- **사이트에서:** 환경 변수 `ADMIN_USERS` 에 적힌 아이디로 로그인 → `/admin` 에서 아이디와 새 비밀번호 입력 (다른 사람에겐 404)
+- **터미널에서:** `vercel env pull .env.migrate --environment=production --yes` → `node scripts/reset-password.mjs .env.migrate <아이디>` → `rm .env.migrate`
+- 말랑 미션을 모두 열어 줄 아이디는 `MALANG_UNLOCK_ALL` 에 쉼표로 적어요
+
 ## 저장 구조 (Postgres)
 
 | 표 | 내용 |
