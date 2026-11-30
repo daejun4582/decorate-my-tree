@@ -1,6 +1,6 @@
 // 파스텔 클레이 트리 — 파일 없이 three.js 코드로 직접 만드는 트리
 // ─────────────────────────────────────────────────────────────
-// 말랑하게 말린 층 4개 + 물결 가랜드 + 둥근 별 + 기둥.
+// 말랑하게 말린 층 4개 + 반짝이 줄전구 + 광택 방울 + 둥근 별 + 기둥.
 // 학생들이 AI와 함께 고쳐보기 좋은 곳: PASTEL_PALETTES 색, LAYERS 층 크기/물결 수(lobes)
 // ─────────────────────────────────────────────────────────────
 import * as THREE from "three";
@@ -162,6 +162,24 @@ function trunkGeometry(height: number) {
   return new THREE.LatheGeometry(pts, 40);
 }
 
+const BULB_COLORS = ["#ffe08a", "#ffb3c7", "#bfe3ff", "#c9f2d6", "#e0c8ff"];
+let glowTex: THREE.Texture | null = null;
+/** 전구 빛 번짐 (동그란 그라데이션) */
+function glowTexture() {
+  if (glowTex) return glowTex;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d")!;
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, "rgba(255,255,255,1)");
+  grd.addColorStop(0.35, "rgba(255,255,255,0.45)");
+  grd.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  glowTex = new THREE.CanvasTexture(c);
+  return glowTex;
+}
+
 /** 높이 y에서 트리 바깥 반지름 (대략) */
 function radiusAt(y: number) {
   let r = 0;
@@ -189,7 +207,8 @@ function puffyStar(color: string) {
  * 파스텔 클레이 트리 만들기 (높이 약 4.6, 바닥 y=0)
  * 층 메시는 userData.surface = true (편지 장식이 붙는 곳)
  */
-export function buildPastelTree(paletteKey: string, showStar = true, baubles = true, snowBase = true): THREE.Group {
+export function buildPastelTree(paletteKey: string, showStar = true, lights = true, snowBase = true): THREE.Group {
+  const baubles = true; // 광택 방울은 늘 달아요
   const P = PASTEL_PALETTES[resolvePalette(paletteKey)];
   const root = new THREE.Group();
   // 나무 높이는 눈 받침과 상관없이 같아요. 짧은 밑동이 보이고, 눈 받침을 켜면 구름이 밑동을 덮어요
@@ -213,16 +232,46 @@ export function buildPastelTree(paletteKey: string, showStar = true, baubles = t
     g.add(m);
   });
 
-  // 물결 가랜드 (나선을 위아래로 흔들기)
-  const pts: THREE.Vector3[] = [];
-  for (let i = 0; i <= 220; i++) {
-    const t = i / 220, y = 0.95 + t * (PASTEL_TOP - 1.55), a = t * Math.PI * 2 * 2.3;
-    const r = radiusAt(y) + 0.1;
-    pts.push(new THREE.Vector3(Math.cos(a) * r, y + 0.12 * Math.sin(a * 3), Math.sin(a) * r));
+  // 트리 겉면 찾기: 바깥에서 가운데로 광선을 쏴서 처음 닿는 곳 (물결·밑단까지 실제 모양 그대로)
+  // → 전구·방울이 나무 속으로 파고들지 않아요
+  g.updateMatrixWorld(true);
+  const layerMeshes = g.children.filter((o) => o.userData.surface);
+  const ray = new THREE.Raycaster();
+  const surfaceAt = (y: number, angle: number, out: number) => {
+    const dir = new THREE.Vector3(-Math.cos(angle), 0, -Math.sin(angle));
+    ray.set(new THREE.Vector3(Math.cos(angle) * 5, y, Math.sin(angle) * 5), dir);
+    const hit = ray.intersectObjects(layerMeshes, false)[0];
+    if (!hit) return null;
+    const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : dir.clone().negate();
+    return g.worldToLocal(hit.point.clone()).add(n.multiplyScalar(out)); // g 안 좌표로 (lift 반영)
+  };
+
+  // 반짝이 줄전구: 나선을 따라 가는 얇은 전선 + 빛나는 파스텔 전구 (TreeScene 이 userData.bulb 로 깜빡여요)
+  if (lights) {
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 260; i++) {
+      const t = i / 260, a = t * Math.PI * 2 * 2.3;
+      const y = 0.95 + t * (PASTEL_TOP - 1.55) + 0.1 * Math.sin(a * 3);
+      const p = surfaceAt(y + lift, a, 0.05); // 광선은 root 좌표라 lift 를 더해요
+      if (p) pts.push(p);
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 300, 0.012, 5), new THREE.MeshStandardMaterial({ color: "#d9c7a0", roughness: 0.6 })));
+    const bulbGeo = new THREE.SphereGeometry(0.055, 14, 10);
+    const N = 46;
+    for (let i = 0; i < N; i++) {
+      const c = BULB_COLORS[i % BULB_COLORS.length];
+      const m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.4, roughness: 0.3 });
+      const b = new THREE.Mesh(bulbGeo, m);
+      b.position.copy(curve.getPointAt((i + 0.5) / N));
+      b.userData.bulb = (i * 1.7) % (Math.PI * 2);
+      b.userData.keepRound = true;
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.45 }));
+      glow.scale.setScalar(0.32);
+      b.add(glow);
+      g.add(b);
+    }
   }
-  const garland = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 320, 0.07, 10), clay(P.garland, { clearcoat: 0.6 }));
-  garland.castShadow = true;
-  g.add(garland);
 
   // 광택 파스텔 방울 (시제품처럼). 자리는 고정 씨앗이라 늘 같은 곳에 달려요
   if (baubles) {
@@ -232,10 +281,13 @@ export function buildPastelTree(paletteKey: string, showStar = true, baubles = t
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 16; i++) {
-      const y = 0.95 + rnd() * (PASTEL_TOP - 1.7), a = rnd() * Math.PI * 2, r = radiusAt(y) + 0.07;
+      const y = 0.95 + rnd() * (PASTEL_TOP - 1.7), a = rnd() * Math.PI * 2;
+      const size = 0.8 + rnd() * 0.55;
+      const p = surfaceAt(y + lift, a, 0.15 * size * 0.9); // 방울 반지름만큼 바깥으로
+      if (!p) continue;
       const b = new THREE.Mesh(geo, mats[i % mats.length]);
-      b.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
-      b.scale.setScalar(0.8 + rnd() * 0.55);
+      b.position.copy(p);
+      b.scale.setScalar(size);
       b.castShadow = true;
       b.userData.keepRound = true; // 트리를 통통하게 해도 방울은 동그랗게
       g.add(b);

@@ -31,6 +31,14 @@ export type MalangSanta = {
   pressStart: () => void;
   pressEnd: () => void;
   hop: (line?: string) => void;
+  /** 잡아당기기: 잡은 곳(캐릭터 안쪽 좌표) → 끌어당긴 만큼(같은 좌표계) → 놓기 */
+  grab: (localPoint: THREE.Vector3) => void;
+  pull: (localOffset: THREE.Vector3) => void;
+  release: () => void;
+  /** 잡기 레이캐스트 대상 (말랑한 몸통·머리) 과 그 좌표계 */
+  grabTargets: THREE.Object3D[];
+  space: THREE.Object3D;
+  say: (text: string, sec?: number) => void;
   /** 머리 위 말풍선 자리 (월드 좌표) */
   bubbleAnchor: () => THREE.Vector3;
   /** 지금 보여줄 대사 (없으면 null) */
@@ -58,17 +66,17 @@ export function createMalangSanta(reducedMotion = false): MalangSanta {
   group.add(squish);
   const amp = reducedMotion ? 0.35 : 1;
 
-  const mat = (c: string, extra = {}) => clay(c, { sheen: 0.2, clearcoat: 0.2, roughness: 0.5, ...extra });
-  const snowMat = mat(COLORS.snow, { sheen: 0.35 });
+  // 광나는 말랑 재질: 매끈한 겉(클리어코트 1) + 살짝 부드러운 가장자리(sheen)
+  const mat = (c: string, extra = {}) =>
+    clay(c, { roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.25, sheenRoughness: 0.4, ...extra });
+  const snowMat = mat(COLORS.snow, { roughness: 0.32 });
 
   // 몸통 + 머리 (찹쌀떡처럼 살짝 납작)
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 40, 28), snowMat);
-  body.scale.set(1, 0.82, 1);
-  body.position.y = 0.41;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 40, 28), snowMat);
-  head.scale.set(1, 0.92, 1);
-  head.position.y = 0.98;
+  // 꼭짓점을 squish 좌표로 바로 만들어 둬요 (잡아당기기 변형이 같은 좌표에서 계산되게)
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 48, 32).scale(1, 0.82, 1).translate(0, 0.41, 0), snowMat);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 48, 32).scale(1, 0.92, 1).translate(0, 0.98, 0), snowMat);
   squish.add(body, head);
+  const soft = [body, head].map((m) => ({ mesh: m, base: (m.geometry.attributes.position.array as Float32Array).slice() }));
 
   // 얼굴 (앞 = +z)
   const face = new THREE.Group();
@@ -115,7 +123,7 @@ export function createMalangSanta(reducedMotion = false): MalangSanta {
   hat.position.set(0, 1.2, -0.02);
   hat.rotation.z = -0.18;
   const hatMat = mat(COLORS.hat);
-  const trimMat = mat(COLORS.trim, { sheen: 0.8, roughness: 0.75 });
+  const trimMat = clay(COLORS.trim, { sheen: 0.9, roughness: 0.8, clearcoat: 0 }); // 털은 보송하게 (광 없이)
   const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.5, 32, 6), hatMat);
   cone.position.y = 0.24;
   const trim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.075, 16, 40), trimMat);
@@ -128,12 +136,15 @@ export function createMalangSanta(reducedMotion = false): MalangSanta {
 
   // 작은 벙어리장갑 손
   const mittenMat = mat(COLORS.mitten);
-  for (const side of [-1, 1]) {
+  const mittens = [-1, 1].map((side) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14), mittenMat);
     m.position.set(side * 0.47, 0.42, 0.08);
     m.scale.set(0.9, 1, 0.8);
     squish.add(m);
-  }
+    return m;
+  });
+  // 얼굴·모자·손도 잡아당긴 쪽으로 같이 끌려가요
+  const riders = [face, hat, ...mittens].map((o) => ({ o, base: o.position.clone() }));
   squish.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.castShadow = true;
   });
@@ -180,6 +191,33 @@ export function createMalangSanta(reducedMotion = false): MalangSanta {
   let pressAt = -1, blush = 0;
   let taps: number[] = [];
   let now = 0;
+  // 잡아당기기 상태
+  const grabPoint = new THREE.Vector3();
+  const pullOff = new THREE.Vector3(), pullVel = new THREE.Vector3(), pullTarget = new THREE.Vector3();
+  let grabbing = false, pullActive = false;
+  const SIGMA = 0.3; // 잡은 곳 주변 얼마나 넓게 늘어날지
+  const falloff = (x: number, y: number, z: number) => {
+    const d2 = (x - grabPoint.x) ** 2 + (y - grabPoint.y) ** 2 + (z - grabPoint.z) ** 2;
+    return Math.exp(-d2 / (2 * SIGMA * SIGMA));
+  };
+  const applyPull = () => {
+    for (const { mesh, base } of soft) {
+      const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
+      const arr = pos.array as Float32Array;
+      for (let i = 0; i < arr.length; i += 3) {
+        const w = falloff(base[i], base[i + 1], base[i + 2]);
+        arr[i] = base[i] + pullOff.x * w;
+        arr[i + 1] = base[i + 1] + pullOff.y * w;
+        arr[i + 2] = base[i + 2] + pullOff.z * w;
+      }
+      pos.needsUpdate = true;
+      mesh.geometry.computeVertexNormals();
+    }
+    for (const r of riders) {
+      const w = falloff(r.base.x, r.base.y, r.base.z) * 0.85;
+      r.o.position.copy(r.base).addScaledVector(pullOff, w);
+    }
+  };
 
   const say = (text: string, sec = 1.8) => {
     currentLine = text;
@@ -189,6 +227,30 @@ export function createMalangSanta(reducedMotion = false): MalangSanta {
   const api: MalangSanta = {
     group,
     hitTarget,
+    grabTargets: [body, head],
+    space: squish,
+    say: (text, sec) => say(text, sec),
+    grab(p) {
+      grabPoint.copy(p);
+      grabbing = true;
+      pullActive = true;
+      pullTarget.set(0, 0, 0);
+      pullVel.set(0, 0, 0);
+    },
+    pull(off) {
+      // 너무 멀리는 못 늘어나게 (말랑하지만 찢어지면 안 돼요)
+      pullTarget.copy(off);
+      if (pullTarget.length() > 0.55) pullTarget.setLength(0.55);
+    },
+    release() {
+      if (!grabbing) return;
+      grabbing = false;
+      if (pullOff.length() > 0.12) {
+        happyUntil = now + 0.6;
+        say(["으아~ 늘어난다!", "말랑말랑~", "띠용!", "놓으면 돌아가요~"][Math.floor(Math.random() * 4)]);
+        playBoing();
+      }
+    },
     tap() {
       v -= 5.5 * amp; // 꾹 눌렀다가 튕겨 올라와요
       tiltV += (Math.random() < 0.5 ? -1 : 1) * 3 * amp;
@@ -262,6 +324,20 @@ export function createMalangSanta(reducedMotion = false): MalangSanta {
         }
       }
       squish.position.y = jumpY;
+      // 잡아당기기: 잡고 있으면 손가락을 따라가고, 놓으면 띠용~ 출렁이며 돌아와요
+      if (pullActive) {
+        if (grabbing) pullOff.lerp(pullTarget, Math.min(1, dt * 20));
+        else {
+          const ax = -170 * pullOff.x - 6.5 * pullVel.x, ay = -170 * pullOff.y - 6.5 * pullVel.y, az = -170 * pullOff.z - 6.5 * pullVel.z;
+          pullVel.x += ax * dt; pullVel.y += ay * dt; pullVel.z += az * dt;
+          pullOff.addScaledVector(pullVel, dt);
+          if (pullOff.length() < 0.002 && pullVel.length() < 0.01) {
+            pullOff.set(0, 0, 0);
+            pullActive = false;
+          }
+        }
+        applyPull();
+      }
       // 모자 방울이 살랑
       hat.rotation.z = -0.18 + Math.sin(t * 3) * 0.04 * amp - tilt * 0.05;
       // 깜빡임

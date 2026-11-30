@@ -8,7 +8,7 @@ import ModelThumb from "@/components/ModelThumb";
 import { LETTER_ORNAMENTS } from "@/lib/ornaments";
 import { LETTER_SIZES } from "@/lib/types";
 import { pushRecent } from "@/lib/recent";
-import { santaSound } from "@/lib/malangSanta";
+import SantaCompanion from "@/components/SantaCompanion";
 import { PAPERS, getPaper } from "@/lib/papers";
 import type { PublicLetter, TreeConfig } from "@/lib/types";
 
@@ -33,8 +33,6 @@ export default function TreePage() {
   const [inbox, setInbox] = useState(false);
   const [toast, setToast] = useState("");
 
-  const [muted, setMuted] = useState(false);
-  useEffect(() => setMuted(santaSound.muted), []);
   const [friend, setFriend] = useState<{ loggedIn: boolean; saved: boolean }>({ loggedIn: false, saved: false });
 
   // 로그인했으면 이 트리가 내 친구인지 확인
@@ -108,13 +106,15 @@ export default function TreePage() {
       <TreeScene tree={tree} letters={letters} mode="view" onLetterClick={setReading} />
 
       {tree.mascot && (
-        <button
-          className="santa-mute"
-          onClick={() => { santaSound.setMuted(!muted); setMuted(!muted); }}
-          aria-label={muted ? "말랑산타 소리 켜기" : "말랑산타 소리 끄기"}
-        >
-          {muted ? "🔇 소리 꺼짐" : "🔊 소리 켜짐"}
-        </button>
+        <SantaCompanion
+          ownerNickname={owner.nickname}
+          isOwner={isOwner}
+          letterCount={letters.length}
+          canRead={canRead}
+          dday={dd}
+          onWrite={() => setWriting(true)}
+          onShare={share}
+        />
       )}
 
       <header className="topbar">

@@ -226,11 +226,23 @@ button, input, textarea, select { font: inherit; }
 .pal-tree i { display: block; height: 7px; border-radius: 6px; }
 .hero-logo { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 
-/* 말랑산타 말풍선 */
-.santa-bubble {
-  position: absolute; left: 0; top: 0; pointer-events: none; z-index: 3; opacity: 0;
-  background: #fff; color: #3a2f52; padding: 7px 12px; border-radius: 16px; white-space: nowrap;
-  font-family: var(--font-title); font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.25); transition: opacity .2s;
+/* 말랑산타 집사 (화면 오른쪽 아래 고정) */
+.santa-companion {
+  position: absolute; z-index: 4; right: max(10px, env(safe-area-inset-right, 0px));
+  bottom: max(84px, calc(env(safe-area-inset-bottom, 0px) + 84px));
+  display: flex; flex-direction: column; align-items: flex-end; pointer-events: none;
 }
-.santa-bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
-.santa-mute { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); bottom: max(86px, calc(env(safe-area-inset-bottom, 0px) + 86px)); z-index: 3; border: 0; border-radius: 999px; background: rgba(255,255,255,.18); color: #fff; padding: 8px 12px; font-size: 13px; cursor: pointer; }
+.santa-canvas { width: 150px; height: 170px; pointer-events: auto; touch-action: none; }
+.santa-canvas canvas { display: block; }
+.santa-say {
+  pointer-events: auto; max-width: 230px; background: #fff; color: #3a2f52; border-radius: 16px; padding: 9px 12px;
+  font-family: var(--font-title); font-size: 15px; line-height: 1.4; box-shadow: 0 6px 18px rgba(0,0,0,.28);
+  margin-right: 30px; margin-bottom: -6px; position: relative; display: grid; gap: 8px; animation: fade .2s;
+}
+.santa-say::after { content: ""; position: absolute; right: 34px; bottom: -7px; border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.santa-say .btn { justify-self: start; font-size: 13px; padding: 6px 12px; }
+.santa-sound { pointer-events: auto; position: absolute; right: 4px; bottom: 6px; border: 0; background: rgba(255,255,255,.22); color: #fff; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 13px; }
+@media (max-width: 600px) {
+  .santa-canvas { width: 110px; height: 128px; }
+  .santa-say { max-width: 190px; font-size: 14px; margin-right: 18px; }
+}
