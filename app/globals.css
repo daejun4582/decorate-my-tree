@@ -420,6 +420,28 @@ body:has(.modal-bg) .malang-dock { z-index: 5; } /* 편지·공유 창이 열리
   .malang-dock .santa-say.guide { max-width: min(250px, calc(100vw - 32px)); }
 }
 
+/* 🏆 미션 도감 (components/MissionBook.tsx) */
+.mission-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; margin-top: 8px; padding: 0 14px; border: 0; border-radius: 999px; background: #ffd34d; color: #3a2f52; font-family: var(--font-title); font-size: 14px; cursor: pointer; }
+.mission-btn b { font-weight: 400; font-variant-numeric: tabular-nums; }
+.mission-btn.wide { width: 100%; min-height: 44px; margin: 0; font-size: 16px; }
+.mission-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.mb-sum { margin: -6px 0 10px; text-align: center; font-size: 14px; color: #5f5266; word-break: keep-all; text-wrap: balance; }
+.mb-bar { height: 10px; border-radius: 99px; background: #eee3d2; overflow: hidden; }
+.mb-bar i { display: block; height: 100%; border-radius: 99px; background: var(--green); }
+.mission-book ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.mission-book li { display: grid; justify-items: start; gap: 8px; padding: 12px 14px; border: 2px solid #eadfcf; border-radius: 16px; background: #fff; }
+.mission-book li.next { border-color: #ffd34d; background: #fffbea; }
+.mission-book li.done { border-color: #cfe8d5; background: #f3fbf4; }
+.mb-head { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 30px; gap: 8px; font-family: var(--font-title); font-size: 17px; }
+.mb-head b { font-weight: 400; }
+.mb-stamp { flex: none; padding: 2px 10px; border: 2px solid #2a7d45; border-radius: 8px; color: #2a7d45; font-size: 14px; transform: rotate(-7deg); }
+.mb-gifts { display: flex; flex-wrap: wrap; gap: 6px; }
+.mb-gifts span { display: grid; justify-items: center; width: 60px; font-size: 12px; white-space: nowrap; }
+.mb-gifts img { width: 50px; height: 50px; object-fit: contain; }
+.mission-book li:not(.done) .mb-gifts img { filter: grayscale(1) brightness(1.1); opacity: .55; }
+.mb-none, .mb-wait { margin: 0; font-size: 14px; color: #6f6475; }
+.mission-book .btn.ghost { background: #f3e9da; color: var(--ink); }
+
 /* 말랑 놀이터 (/malang) */
 .malang-play { min-height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 12px max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-bottom, 0px)); max-width: 1180px; margin: 0 auto; }
 /* 넓은 화면: 왼쪽 말랑이 크게 + 오른쪽 고르기 판 / 좁은 화면: 위아래로 */

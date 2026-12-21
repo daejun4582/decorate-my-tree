@@ -31,7 +31,7 @@ export const malangArt = (friend: MalangFriend, acc: MalangAcc) => `/malang/${fr
 export const malangName = (friend: MalangFriend) => MALANG_FRIENDS.find((f) => f.id === friend)?.name ?? "말랑이";
 
 // ── 미션: 서비스를 쓰는 행동을 하면 친구·꾸미기가 열려요 ──
-// 목록으로 보여 주지 않고, 말랑이가 그때그때 '다음 할 일'로 하나씩 알려 줘요 (components/MalangDock.tsx)
+// 말랑이가 그때그때 '다음 할 일'로 하나씩 알려 주고(components/MalangDock.tsx), 전체는 🏆 미션 도감에서 봐요(components/MissionBook.tsx)
 // 숫자나 순서를 바꾸고 싶으면 여기만 고치면 돼요 (서버·화면이 같이 씁니다)
 export type MalangMetrics = {
   signup: number; // 로그인했으면 1

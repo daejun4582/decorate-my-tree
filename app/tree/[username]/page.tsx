@@ -10,6 +10,7 @@ import { LETTER_SIZES } from "@/lib/types";
 import { pushRecent } from "@/lib/recent";
 import { malangBus, useMalangShared } from "@/lib/malangBus";
 import { QuestSteps } from "@/components/MalangQuest";
+import MissionButton from "@/components/MissionBook";
 import ShareSheet from "@/components/ShareSheet";
 import { PAPERS, getPaper } from "@/lib/papers";
 import type { PublicLetter, TreeConfig } from "@/lib/types";
@@ -153,6 +154,7 @@ export default function TreePage() {
             {showCount ? <>💌 편지 <b>{letters.length}</b>통이 달렸어요</> : <>💌 {owner.nickname}에게 편지를 달아주세요</>}
             {!canRead && <> · 🎄 D-{dd}</>}
           </div>
+          {isOwner && <MissionButton />}
         </div>
         <div className="actions">
           {isOwner ? (

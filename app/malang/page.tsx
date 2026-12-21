@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createMalangEngine, type MalangEngine } from "@/lib/malangEngine";
 import { malangSound } from "@/lib/malangSound";
 import { malangBgm } from "@/lib/malangBgm";
+import MissionButton from "@/components/MissionBook";
 import MalangVolume from "@/components/MalangVolume";
 import { addSquish } from "@/lib/malangSquish";
 import { BASE_ACCS, DEFAULT_ACC, MALANG_ACCS, MALANG_BOTTOM, MALANG_FRIENDS, isMalangAcc, missionFor, isMalangFriend, malangArt, malangName, type MalangAcc, type MalangFriend } from "@/lib/malang";
@@ -129,6 +130,7 @@ export default function MalangPlayground() {
         </div>
 
         <aside className="mpl-panel" aria-label="말랑이 고르기">
+          <MissionButton className="wide" />
           <section className="mpl-sec">
             <h2>친구</h2>
             <div className="mpl-friends">

@@ -230,7 +230,7 @@ export default function MalangDock() {
     const d = await fetch("/api/malang", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
     if (!d) return;
     if (!d.user) {
-      setSt(GUEST); stRef.current = GUEST; malangBus.setShared(null);
+      setSt(GUEST); stRef.current = GUEST; malangBus.setMine(null);
       if (did?.kind === "wrote") {
         local.set("malangWroteTo", did.to);
         openScene({
@@ -243,7 +243,7 @@ export default function MalangDock() {
       return;
     }
     const next: State = { user: d.user, friend: d.friend, acc: d.acc, metrics: d.metrics, friends: d.unlockedFriends, accs: d.unlockedAccs, kakaoLinked: d.kakaoLinked !== false };
-    stRef.current = next; malangBus.setShared(next.metrics.shared > 0);
+    stRef.current = next; malangBus.setMine(next.user ? { user: next.user, metrics: next.metrics } : null);
     // 창(편지·공유)이 열려 있으면 나중에 알려 줘요
     if (!did && document.querySelector(".modal-bg")) { setSt(next); return; }
     const seenKey = `malangSeen:${d.user}`;
@@ -261,7 +261,7 @@ export default function MalangDock() {
       const gifts: MalangReward[] = [...fs.map((id) => ({ kind: "friend" as const, id })), ...as.map((id) => ({ kind: "acc" as const, id }))];
       if (justDone("share")) {
         openScene({
-          done: 3, title: "미션 모두 완료!", gifts,
+          done: 3, title: "내 트리 준비 끝!", gifts,
           text: "링크를 보냈으니 이제 편지를 기다려요. 편지가 오면 제가 알려 줄게요. 크리스마스에 다 같이 열어 봐요!",
           main: { label: "🧸 새 친구로 바꿔 보기", run: () => { closeScene(); setHidden(false); setOpen(true); } },
           later: { label: "내 트리 볼래요", run: () => { closeScene(); if (nm?.id === "write1") showGuide(nm); } },
@@ -270,7 +270,7 @@ export default function MalangDock() {
       } else if (justDone("tree") && !next.metrics.shared) {
         openScene({
           done: 2, title: "내 트리 완성!", gifts,
-          text: "이제 마지막 미션! 친구들에게 트리 링크를 보내면 편지가 달려요. 보내면 말랑 친구 3명이 한꺼번에 놀러 와요.",
+          text: "이제 링크만 보내면 돼요! 친구들이 편지를 달아 줄 거예요. 보내면 말랑 친구 3명이 한꺼번에 놀러 와요.",
           main: { label: "🔗 친구에게 링크 보내기", run: () => { closeScene(); actionFor(MALANG_MISSIONS.find((m) => m.id === "share")!).run?.(); } },
           later: { label: "트리 먼저 구경할래요", run: closeScene },
         }, 1600); // 완성한 트리를 먼저 보여 줘요

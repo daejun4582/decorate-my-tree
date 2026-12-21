@@ -2,6 +2,7 @@
 // - 트리 화면이 "지금 누구 트리, 편지 몇 통" 같은 정보를 올려 두면 비서가 그걸 보고 말해요
 // - 공유·편지 쓰기처럼 미션이 바뀔 만한 일이 생기면 refresh() 로 알려요
 import { useSyncExternalStore } from "react";
+import type { MalangMetrics } from "./malang";
 
 export type MalangTreeInfo = {
   ownerNickname: string;
@@ -17,14 +18,15 @@ export type MalangTreeInfo = {
 export type MalangDid = { kind: "wrote"; to: string } | { kind: "shared" };
 
 let tree: MalangTreeInfo | null = null;
-let shared: boolean | null = null; // 내 링크를 보낸 적이 있는지 (null = 아직 몰라요)
+type Mine = { user: string; metrics: MalangMetrics };
+let mine: Mine | null = null; // 내 미션 진행도 (null = 로그인 안 했거나 아직 몰라요)
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 export const malangBus = {
   setTree(info: MalangTreeInfo | null) { tree = info; emit(); },
-  /** 비서가 불러온 '링크를 보냈는지' → 내 트리 화면이 미션 줄을 보여 줄지 정해요 */
-  setShared(v: boolean | null) { if (shared !== v) { shared = v; emit(); } },
+  /** 비서가 불러온 내 미션 진행도 → 내 트리 화면의 미션 줄과 미션 도감이 써요 */
+  setMine(v: Mine | null) { if (JSON.stringify(mine) !== JSON.stringify(v)) { mine = v; emit(); } },
   /** 미션 진행이 바뀌었을 수 있어요 (공유, 편지 쓰기, ⭐ 저장 등) */
   refresh() { window.dispatchEvent(new Event("malang:refresh")); },
   /** 방금 한 일을 알려 주기 → 말랑이가 받은 선물과 다음 할 일을 말해 줘요 */
@@ -34,7 +36,9 @@ export const malangBus = {
 };
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
-export const useMalangShared = () => useSyncExternalStore(subscribe, () => shared, () => null);
+export const useMalangMine = () => useSyncExternalStore(subscribe, () => mine, () => null);
+/** 내 링크를 보낸 적이 있는지 (null = 아직 몰라요) */
+export const useMalangShared = () => { const m = useMalangMine(); return m && m.metrics.shared > 0; };
 
 export function useMalangTree() {
   return useSyncExternalStore(

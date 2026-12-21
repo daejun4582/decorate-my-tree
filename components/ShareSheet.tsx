@@ -53,7 +53,7 @@ export default function ShareSheet({ url, title, text, onClose, onShared: tellSh
           <div className="share-guide" role="status">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img key={String(sent)} src="/malang/mochi_hat.webp" alt="" />
-            <span>{sent ? "보냈다! 아래 ‘다 보냈어요’를 누르면 선물을 줄게요 🎁" : "마지막 미션! 아래에서 하나만 골라 친구에게 보내면 돼요"}</span>
+            <span>{sent ? "보냈다! 아래 ‘다 보냈어요’를 누르면 선물을 줄게요 🎁" : "이제 링크만 보내면 끝! 아래에서 하나만 골라 친구에게 보내면 돼요"}</span>
           </div>
         ) : <p className="note">친구가 링크로 들어와서 편지를 달아 줘요. 링크를 처음 보내면 말랑 친구 3명도 놀러 와요!</p>}
         <div className="share-grid">
