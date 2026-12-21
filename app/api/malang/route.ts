@@ -1,7 +1,7 @@
 // 내 말랑 친구 + 미션 진행도 (어디서나 따라다니는 말랑 비서가 써요)
 import { NextResponse } from "next/server";
 import { clearTicket, currentUser, getUser, readTicket } from "@/lib/auth";
-import { getMalang, hasKakao, malangCounts, markFriend, updateMalang } from "@/lib/db";
+import { claimLetter, getMalang, hasKakao, listReplies, malangCounts, markFriend, updateMalang } from "@/lib/db";
 import { kakaoReady } from "@/lib/kakao";
 import { DEFAULT_ACC, MALANG_MISSIONS, isMalangAcc, isMalangFriend, malangUnlocked, type MalangAcc, type MalangFriend, type MalangMetrics } from "@/lib/malang";
 
@@ -11,10 +11,10 @@ const UNLOCK_ALL = new Set((process.env.MALANG_UNLOCK_ALL ?? "").split(",").map(
 const ACC_NONE = "none";
 
 async function state(username: string, hasTree: boolean) {
-  const [m, c] = await Promise.all([getMalang(username), malangCounts(username)]);
+  const [m, c, r] = await Promise.all([getMalang(username), malangCounts(username), listReplies(username)]);
   const metrics: MalangMetrics = {
     signup: 1, tree: hasTree ? 1 : 0, shared: m.shared ? 1 : 0,
-    wrote: c.wrote, received: c.received, saved: c.saved, invited: c.invited, squish: m.squish,
+    wrote: c.wrote, received: c.received, saved: c.saved, invited: c.invited, squish: m.squish, replied: r.done.length,
   };
   // 운영자가 열어 준 계정: 환경 변수 MALANG_UNLOCK_ALL="아이디1,아이디2" 에 있으면 미션을 모두 끝낸 걸로 쳐요
   if (UNLOCK_ALL.has(username)) for (const ms of MALANG_MISSIONS) metrics[ms.metric] = Math.max(metrics[ms.metric], ms.goal);
@@ -23,7 +23,7 @@ async function state(username: string, hasTree: boolean) {
   const friend: MalangFriend = isMalangFriend(m.friend) && friends.has(m.friend) ? m.friend : "mochi";
   // 꾸미기: 저장된 "plain" 은 예전 기본값이라 🎅 산타 모자로 보여 줘요. 직접 '없음'을 고르면 "none" 으로 저장해요
   const acc: MalangAcc = m.acc === ACC_NONE ? "plain" : isMalangAcc(m.acc) && m.acc !== "plain" && accs.has(m.acc) ? m.acc : DEFAULT_ACC;
-  return { friend, acc, metrics, unlockedFriends: [...friends], unlockedAccs: [...accs] };
+  return { friend, acc, metrics, unlockedFriends: [...friends], unlockedAccs: [...accs], replies: r.waiting, replied: r.done };
 }
 
 export async function GET() {
@@ -32,7 +32,10 @@ export async function GET() {
   // 가입하기 전에 쓴 편지가 있으면 이제 내 기록으로 옮겨요
   const wrote = await readTicket("guest_wrote");
   if (wrote) {
-    if (await getUser(wrote.to)) await markFriend(user.username, wrote.to, "wrote");
+    if (wrote.to !== user.username && (await getUser(wrote.to))) {
+      await markFriend(user.username, wrote.to, "wrote");
+      if (wrote.id) await claimLetter(wrote.to, wrote.id, user.username);
+    }
     await clearTicket("guest_wrote");
   }
   const [s, linked] = await Promise.all([state(user.username, user.hasTree), kakaoReady() ? hasKakao(user.username) : true]);

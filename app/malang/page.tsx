@@ -9,6 +9,7 @@ import { malangBgm } from "@/lib/malangBgm";
 import MissionButton from "@/components/MissionBook";
 import MalangVolume, { UiSoundToggle } from "@/components/MalangVolume";
 import { addSquish } from "@/lib/malangSquish";
+import { malangHearts } from "@/lib/malangHearts";
 import { BASE_ACCS, DEFAULT_ACC, MALANG_ACCS, MALANG_BOTTOM, MALANG_FRIENDS, isMalangAcc, missionFor, isMalangFriend, malangArt, malangName, type MalangAcc, type MalangFriend } from "@/lib/malang";
 
 const BGS = {
@@ -74,7 +75,7 @@ export default function MalangPlayground() {
       anchor: "center",
       onStretch: () => say(["으아~ 늘어난다!", "쭈욱~", "놓으면 돌아가요~"][Math.floor(Math.random() * 3)]),
       onRelease: (moved) => {
-        addSquish(!!meRef.current);
+        addSquish(!!meRef.current); malangHearts.pop();
         setCount((n) => {
           const next = n + 1;
           store.set("malangPlayCount", { d: new Date().toDateString(), n: next });

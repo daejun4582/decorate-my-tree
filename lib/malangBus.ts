@@ -4,6 +4,9 @@
 import { useSyncExternalStore } from "react";
 import type { MalangMetrics } from "./malang";
 
+/** 답장으로 이어진 편지 (누가 썼는지, 어느 편지인지) */
+export type ReplyAsk = { username: string; nickname: string; letterId: string };
+
 export type MalangTreeInfo = {
   ownerNickname: string;
   isOwner: boolean;
@@ -14,11 +17,11 @@ export type MalangTreeInfo = {
   onShare?: () => void;
 };
 
-/** 편지를 달았어요(누구에게) / 내 트리 링크를 보냈어요 */
-export type MalangDid = { kind: "wrote"; to: string } | { kind: "shared" };
+/** 편지를 달았어요(누구에게, 답장 받기를 골랐는지) / 내 트리 링크를 보냈어요 */
+export type MalangDid = { kind: "wrote"; to: string; user: string; reply: boolean } | { kind: "shared" };
 
 let tree: MalangTreeInfo | null = null;
-type Mine = { user: string; metrics: MalangMetrics };
+type Mine = { user: string; metrics: MalangMetrics; replies: ReplyAsk[]; replied: ReplyAsk[] }; // replies = 내 답장을 기다리는 친구, replied = 답장한 편지
 let mine: Mine | null = null; // 내 미션 진행도 (null = 로그인 안 했거나 아직 몰라요)
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());

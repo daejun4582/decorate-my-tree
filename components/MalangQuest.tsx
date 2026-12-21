@@ -4,6 +4,7 @@
 // - QuestScene  = 미션을 하나 끝낼 때마다 말랑이가 뛰어나와 축하하고 다음 할 일을 알려 주는 큰 화면
 // 언제 어떤 장면이 나올지는 components/MalangDock.tsx 의 openScene() 이 정해요
 import { useEffect, useRef } from "react";
+import GiftIcon from "@/components/GiftIcon";
 import { malangArt, rewardName, type MalangAcc, type MalangFriend, type MalangReward } from "@/lib/malang";
 
 export const QUEST_STEPS = [
@@ -26,7 +27,8 @@ export function QuestSteps({ done, stamp = false }: { done: number; stamp?: bool
 }
 
 export type Scene = {
-  done: number;
+  /** 첫 여행 단계 (가입 → 트리 → 링크). 여행과 상관없는 장면이면 비워 둬요 */
+  done?: number;
   title: string;
   text: string;
   /** 방금 받은 선물 */
@@ -57,13 +59,12 @@ export function QuestScene({ scene, friend, acc }: { scene: Scene; friend: Malan
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="quest-malang" src={malangArt(friend, acc)} alt="" />
         <h2 id="quest-title">{scene.title}</h2>
-        <QuestSteps done={scene.done} stamp />
+        {scene.done !== undefined && <QuestSteps done={scene.done} stamp />}
         {!!scene.gifts?.length && (
           <div className="quest-gifts">
             {scene.gifts.map((g, i) => (
               <span key={g.kind + g.id} style={{ animationDelay: `${0.5 + i * 0.14}s` }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={g.kind === "friend" ? malangArt(g.id, "plain") : malangArt("mochi", g.id)} alt="" />
+                <GiftIcon gift={g} />
                 {rewardName(g).replace(/^[^가-힣]+/, "")}
               </span>
             ))}

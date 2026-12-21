@@ -10,7 +10,7 @@ import { LETTER_SIZES } from "@/lib/types";
 import { SANTA_ID } from "@/lib/santa";
 import { pushRecent } from "@/lib/recent";
 import { track } from "@/lib/track";
-import { malangBus, useMalangShared } from "@/lib/malangBus";
+import { malangBus, useMalangMine, useMalangShared, type ReplyAsk } from "@/lib/malangBus";
 import { QuestSteps } from "@/components/MalangQuest";
 import MissionButton from "@/components/MissionBook";
 import TreeMenu from "@/components/TreeMenu";
@@ -91,6 +91,8 @@ export default function TreePage() {
   }, [data]);
   useEffect(() => () => malangBus.setTree(null), []);
   const everShared = useMalangShared();
+  const mine = useMalangMine();
+  const replies = mine?.replies ?? []; // 내 답장을 기다리는 친구
   useEffect(() => { if (writing) track.act("write"); }, [writing]);
   const shareRef = useRef<() => Promise<void>>(async () => {});
 
@@ -127,6 +129,14 @@ export default function TreePage() {
     void sharedRef.current?.then(() => malangBus.did({ kind: "shared" }));
     sharedRef.current = null;
   }, []);
+  // '답장 쓰기'를 누르고 왔으면(?write=1) 편지 쓰기 창을 바로 열어요
+  const [replying, setReplying] = useState(false);
+  const isGuest = !!data && !data.isOwner;
+  useEffect(() => {
+    if (!isGuest || !new URLSearchParams(location.search).has("write")) return;
+    setReplying(true); setWriting(true);
+    window.history.replaceState(null, "", location.pathname);
+  }, [isGuest]);
   // 다른 화면에서 '링크 보내기'를 누르고 왔으면(?share=1) 공유창을 바로 열어요
   const isMine = !!data?.isOwner;
   useEffect(() => {
@@ -158,6 +168,8 @@ export default function TreePage() {
   if (!data) return <main className="center">트리 불러오는 중... 🎄</main>;
 
   const { owner, isOwner, canRead, tree, letters } = data;
+  const doneOf = (l: PublicLetter) => (isOwner ? mine?.replied.find((r) => r.letterId === l.id) : undefined); // 답장을 써 준 편지
+  const askOf = (l: PublicLetter) => (isOwner ? replies.find((r) => r.letterId === l.id) : undefined); // 이 편지를 쓴 친구가 답장을 기다리는지
   const showCount = isOwner || !tree.hideCount;
   const dd = dDay(data.openDate);
   const questing = isOwner && everShared === false; // 마지막 미션(링크 보내기)이 남았어요
@@ -187,7 +199,7 @@ export default function TreePage() {
             <>
               <Link className="btn small ghost only-wide" href="/edit">🎨 꾸미기</Link>
               <Link className="btn small ghost only-wide" href="/friends">🔍 친구 찾기</Link>
-              <button className="btn small ghost" onClick={() => setInbox(true)}>📬 편지함</button>
+              <button className="btn small ghost" onClick={() => setInbox(true)}>📬 편지함{replies.length > 0 && <span className="reply-dot" aria-label={`답장을 기다리는 친구 ${replies.length}명`}>{replies.length}</span>}</button>
               <Link className="btn small ghost only-wide" href="/account">👤 내 계정</Link>
               <TreeMenu>
                 <MissionButton />
@@ -202,7 +214,7 @@ export default function TreePage() {
                 {friend.saved ? "★ 내 친구" : "⭐ 친구 추가"}
               </button>
               <Link className="btn small ghost only-wide" href="/friends">🔍 친구 찾기</Link>
-              <Link className="btn small ghost" href="/">🎄 나도 만들기</Link>
+              {mine?.metrics.tree ? <Link className="btn small ghost" href={`/tree/${mine.user}`}>🏠 내 트리</Link> : <Link className="btn small ghost" href="/">🎄 나도 만들기</Link>}
               <TreeMenu>
                 <button type="button" onClick={toggleFriend} aria-pressed={friend.saved}>{friend.saved ? "★ 내 친구 (누르면 빼기)" : "⭐ 친구 추가"}</button>
                 <Link href="/friends">🔍 친구 찾기</Link>
@@ -231,13 +243,14 @@ export default function TreePage() {
         <WriteLetter
           to={owner.nickname}
           username={owner.username}
+          replying={replying || replies.some((r) => r.username === owner.username)}
           onClose={() => setWriting(false)}
-          onDone={async () => {
+          onDone={async (reply) => {
             setWriting(false);
             flash("💌 편지를 달았어요!");
             try { if (sessionStorage.getItem(refKey(owner.username))) count("letter"); } catch { /* 괜찮아요 */ }
             await load();
-            malangBus.did({ kind: "wrote", to: owner.nickname }); // 말랑이가 선물과 다음 할 일을 알려 줘요
+            malangBus.did({ kind: "wrote", to: owner.nickname, user: owner.username, reply }); // 말랑이가 선물과 다음 할 일을 알려 줘요
           }}
         />
       )}
@@ -255,7 +268,9 @@ export default function TreePage() {
         />
       )}
 
-      {reading && <ReadLetter letter={reading} isOwner={isOwner} canRead={canRead} to={owner.nickname} dd={dd} onClose={() => setReading(null)}
+      {reading && <ReadLetter letter={reading} ask={askOf(reading)} done={doneOf(reading)}
+        onSkip={(u) => void fetch(`/api/friends?reply=${encodeURIComponent(u)}`, { method: "DELETE" }).then(() => malangBus.refresh()).catch(() => {})}
+        isOwner={isOwner} canRead={canRead} to={owner.nickname} dd={dd} onClose={() => setReading(null)}
         onWrite={() => { track.act("peekwrite"); setReading(null); setWriting(true); }}
         onDelete={async () => {
           if (!confirm(`${reading.from}님의 편지를 지울까요? 되돌릴 수 없어요.`)) return;
@@ -269,17 +284,26 @@ export default function TreePage() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <button className="close" onClick={() => setInbox(false)} aria-label="닫기">×</button>
             <h2>📬 받은 편지 {letters.length}통</h2>
+            {(replies.length > 0 || !!mine?.replied.length) && (
+              <p className="inbox-note">
+                {replies.length > 0 ? <>💌 <b>{replies.length}명</b>이 답장을 기다려요</> : "🎉 기다리던 친구에게 모두 답장했어요"}
+                {replies.length > 0 && !!mine?.replied.length && <> · 답장 완료 <b>{mine.replied.length}통</b></>}
+              </p>
+            )}
             {!letters.length && <p style={{ textAlign: "center", color: "var(--muted)" }}>아직 편지가 없어요. 링크를 친구에게 보내보세요!</p>}
             <ul className="letter-list">
-              {letters.map((l) => {
-                const p = getPaper(l.paper);
+              {/* 답장을 기다리는 친구의 편지를 먼저 */}
+              {[...letters].sort((a, b) => Number(!!askOf(b)) - Number(!!askOf(a))).map((l) => {
+                const p = getPaper(l.paper), ask = askOf(l);
                 return (
                   <li key={l.id}>
                     <button style={{ background: p.bg, color: p.ink }} onClick={() => { setInbox(false); setReading(l); }}>
                       {LETTER_ORNAMENTS.find((o) => o.key === l.ornament)?.file
                         ? <ModelThumb file={LETTER_ORNAMENTS.find((o) => o.key === l.ornament)!.file!} alt="" />
-                        : <span style={{ fontSize: 22 }}>{p.emoji}</span>} From. {l.from}
+                        : <span style={{ fontSize: 22 }}>{p.emoji}</span>} <span className="who">From. {l.from}</span>
                     </button>
+                    {ask && <Link className="reply-go" href={`/tree/${ask.username}?write=1`} aria-label={`${ask.nickname}님에게 답장 쓰기`} onClick={() => track.act("reply")}>답장 쓰기</Link>}
+                    {!ask && doneOf(l) && <span className="reply-ok">✓ 답장 완료</span>}
                   </li>
                 );
               })}
@@ -302,7 +326,7 @@ function readDraft(key: string): Draft | null {
 }
 
 // ── 편지 쓰기 (학생 아이디어: 이미지(장식) 고르기 + 이름 + 메모, 셋 다 써야 통과) ──
-function WriteLetter({ to, username, onClose, onDone }: { to: string; username: string; onClose: () => void; onDone: () => void }) {
+function WriteLetter({ to, username, replying, onClose, onDone }: { to: string; username: string; replying: boolean; onClose: () => void; onDone: (reply: boolean) => void }) {
   // 쓰던 편지는 이 탭에 잠깐 저장해요 → 창을 닫거나 새로고침해도 이어서 쓸 수 있어요
   const draftKey = `letterDraft:${username}`;
   const [draft] = useState(() => readDraft(draftKey));
@@ -324,8 +348,12 @@ function WriteLetter({ to, username, onClose, onDone }: { to: string; username: 
 
   // 로그인한 친구면 이름을 미리 채워줘요
   useEffect(() => {
-    fetch("/api/me").then((r) => r.json()).then((d) => d.user && setFrom((f) => f || d.user.nickname)).catch(() => {});
+    fetch("/api/me").then((r) => r.json()).then((d) => { if (d.user) { setFrom((f) => f || d.user.nickname); setMe(d.user.nickname); } }).catch(() => {});
   }, []);
+  // 답장 받기: 내 트리를 알려 주는 거라, 이름을 내 닉네임과 다르게 바꾸면(몰래 쓰기) 저절로 꺼져요
+  const [me, setMe] = useState<string | null>(null);
+  const [replyPick, setReplyPick] = useState<boolean | null>(null);
+  const reply = !!me && !replying && (replyPick ?? from.trim() === me);
 
   async function submit() {
     if (!ornament || !from.trim() || !memo.trim()) return setError("셋다 작성하세요!!!");
@@ -333,12 +361,12 @@ function WriteLetter({ to, username, onClose, onDone }: { to: string; username: 
     const res = await fetch(`/api/letters/${username}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ornament, paper, from, memo, size }),
+      body: JSON.stringify({ ornament, paper, from, memo, size, reply }),
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) return setError((await res?.json().catch(() => null))?.error ?? "연결이 잘 안 돼요. 쓴 편지는 그대로 있으니 다시 눌러 주세요.");
     try { sessionStorage.removeItem(draftKey); } catch { /* 괜찮아요 */ }
-    onDone();
+    onDone(reply);
   }
 
   return (
@@ -398,6 +426,12 @@ function WriteLetter({ to, username, onClose, onDone }: { to: string; username: 
           ))}
         </div>
 
+        {me && !replying && (
+          <label className="reply-ask">
+            <input type="checkbox" checked={reply} onChange={(e) => setReplyPick(e.target.checked)} />
+            <span>답장 받기<small>{to}님에게 내 닉네임과 트리를 알려 줘요</small></span>
+          </label>
+        )}
         {error && <p className="error" style={{ fontSize: 18, marginTop: 12 }}>{error}</p>}
         <button className="btn block" style={{ marginTop: 14 }} onClick={submit} disabled={busy}>
           {busy ? "다는 중..." : orn ? `🎄 '${orn.name}'(으)로 트리에 달기` : "🎄 트리에 달기"}
@@ -407,7 +441,7 @@ function WriteLetter({ to, username, onClose, onDone }: { to: string; username: 
   );
 }
 
-function ReadLetter({ letter, isOwner, canRead, to, dd, onClose, onWrite, onDelete }: { letter: PublicLetter; isOwner: boolean; canRead: boolean; to: string; dd: number; onClose: () => void; onWrite: () => void; onDelete: () => void }) {
+function ReadLetter({ letter, ask, done, onSkip, isOwner, canRead, to, dd, onClose, onWrite, onDelete }: { letter: PublicLetter; ask?: ReplyAsk; done?: ReplyAsk; onSkip: (username: string) => void; isOwner: boolean; canRead: boolean; to: string; dd: number; onClose: () => void; onWrite: () => void; onDelete: () => void }) {
   const p = getPaper(letter.paper);
   const orn = LETTER_ORNAMENTS.find((o) => o.key === letter.ornament);
   return (
@@ -430,6 +464,19 @@ function ReadLetter({ letter, isOwner, canRead, to, dd, onClose, onWrite, onDele
           <div className="peek-write">
             <p>{to}님에게 한마디 남겨 볼까요?<br />가입 없이 바로 쓸 수 있어요</p>
             <button type="button" className="btn block" onClick={onWrite}>💌 나도 편지 달기</button>
+          </div>
+        )}
+        {ask && (
+          <div className="peek-write">
+            <p>{ask.nickname}님이 답장을 기다려요</p>
+            <Link className="btn block" href={`/tree/${ask.username}?write=1`} onClick={() => track.act("reply")}>💌 답장 쓰기</Link>
+            <button type="button" className="letter-del" onClick={() => onSkip(ask.username)}>답장은 안 쓸래요</button>
+          </div>
+        )}
+        {!ask && done && (
+          <div className="peek-write">
+            <p className="reply-sent">✓ {done.nickname}님에게 답장했어요</p>
+            <Link className="btn small ghost dark" href={`/tree/${done.username}`}>🎄 {done.nickname}님 트리 보기</Link>
           </div>
         )}
         {isOwner && letter.id !== SANTA_ID && <button type="button" className="letter-del" onClick={onDelete}>이 편지 지우기</button>}

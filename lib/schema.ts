@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS letters (
   ornament   text NOT NULL,
   size       real NOT NULL DEFAULT 1,  -- 편지 장식 크기
   from_user  text,                     -- 로그인한 친구가 썼으면 그 아이디
+  reply      text,                     -- 답장: 'ask' 받고 싶대요 / 'done' 답장했어요 / 빈칸 = 부탁 안 함 (누가 썼는지 주인에게 안 보여요)
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -76,7 +77,19 @@ export const MIGRATIONS = [
   "ALTER TABLE letters ADD COLUMN IF NOT EXISTS from_user text",
   "ALTER TABLE users ADD COLUMN IF NOT EXISTS pw_changed_at timestamptz",
   "CREATE TABLE IF NOT EXISTS schema_v2 (at timestamptz NOT NULL DEFAULT now())",
-  "CREATE TABLE IF NOT EXISTS schema_v3 (at timestamptz NOT NULL DEFAULT now())", // 여기까지 끝났다는 표시 (맨 마지막)
+  "CREATE TABLE IF NOT EXISTS schema_v3 (at timestamptz NOT NULL DEFAULT now())",
+  "ALTER TABLE letters ADD COLUMN IF NOT EXISTS reply text",
+  // 답장 기능이 생기기 전 편지 (딱 한 번만). 자기 닉네임으로 쓴 편지만 이어요 — 다른 이름으로 몰래 쓴 사람은 알려지면 안 돼요
+  // ① 편지를 쓴 뒤 가입한 사람: 편지를 쓴 기록이 있고 이름도 닉네임과 같으면 그 사람 편지로
+  `UPDATE letters l SET from_user = u.username FROM friends f JOIN users u ON u.username = f.owner
+   WHERE to_regclass('public.schema_v4') IS NULL AND f.wrote AND l.owner = f.friend AND l.from_user IS NULL AND l.from_name = u.nickname
+     AND NOT EXISTS (SELECT 1 FROM letters x WHERE x.owner = f.friend AND x.from_user = f.owner)
+     AND (SELECT count(*) FROM letters y WHERE y.owner = f.friend AND y.from_user IS NULL AND y.from_name = u.nickname) = 1`,
+  // ② 주인이 그 뒤에 편지를 써 줬으면 '답장 완료', 아니면 '답장 기다려요' (그 편지가 이미 답장이었으면 빼요)
+  `UPDATE letters l SET reply = CASE WHEN EXISTS (SELECT 1 FROM letters b WHERE b.owner = l.from_user AND b.from_user = l.owner AND b.created_at > l.created_at) THEN 'done' ELSE 'ask' END
+   FROM users u WHERE to_regclass('public.schema_v4') IS NULL AND u.username = l.from_user AND l.from_name = u.nickname AND l.owner <> l.from_user AND l.reply IS NULL
+     AND NOT EXISTS (SELECT 1 FROM letters a WHERE a.owner = l.from_user AND a.from_user = l.owner AND a.created_at < l.created_at)`,
+  "CREATE TABLE IF NOT EXISTS schema_v4 (at timestamptz NOT NULL DEFAULT now())", // 여기까지 끝났다는 표시 (맨 마지막)
 ];
-/** 이 테이블이 있으면 스키마·마이그레이션이 다 끝난 거예요 (새 표·칼럼을 추가하면 schema_v4 처럼 올려요) */
-export const SCHEMA_MARKER = "public.schema_v3";
+/** 이 테이블이 있으면 스키마·마이그레이션이 다 끝난 거예요 (새 표·칼럼을 추가하면 schema_v5 처럼 올려요) */
+export const SCHEMA_MARKER = "public.schema_v4";

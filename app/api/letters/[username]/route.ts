@@ -3,7 +3,7 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { currentUsername, getUser, setTicket } from "@/lib/auth";
-import { addLetter, deleteLetter, markFriend } from "@/lib/db";
+import { addLetter, askReply, deleteLetter, markFriend, settleReply } from "@/lib/db";
 import { PAPERS } from "@/lib/papers";
 import { isLetterOrnament } from "@/lib/ornaments";
 import { allow, clientIp } from "@/lib/rate-limit";
@@ -38,9 +38,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ usernam
   // 로그인한 친구가 썼으면 기록해 두고, 그 친구의 "내 친구" 목록에 이 트리를 자동으로 넣어요
   const me = await currentUsername();
   await addLetter(user.username, letter, me);
-  if (me && me !== user.username) await markFriend(me, user.username, "wrote");
-  // 로그인 안 하고 썼으면 잠깐 기억해 둬요 → 곧 가입하면 '편지 쓰기' 미션으로 쳐 줘요 (app/api/malang)
-  if (!me) await setTicket("guest_wrote", { to: user.username }, 60);
+  if (me && me !== user.username) {
+    await Promise.all([markFriend(me, user.username, "wrote"), settleReply(me, user.username, "done")]); // 이 편지가 답장이에요
+    if (body.reply === true) await askReply(me, user.username); // '답장 받기'를 켜고 썼을 때만 내 트리를 알려 줘요
+  }
+  // 로그인 안 하고 썼으면 하루 동안 기억해 둬요 → 가입하면 '편지 쓰기' 미션으로 쳐 주고, 원하면 답장도 부탁해요 (app/api/malang)
+  if (!me) await setTicket("guest_wrote", { to: user.username, id: letter.id }, 24 * 60);
   return NextResponse.json({ ok: true, letter: { ...letter, memo: undefined } });
 }
 

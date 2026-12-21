@@ -1,13 +1,22 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { QuestSteps } from "@/components/MalangQuest";
 import KakaoButton, { KAKAO_MSG } from "@/components/KakaoButton";
 
 /** 친구 링크로 들어왔으면(말랑 비서가 기억해 둔 ?ref=) 가입할 때 같이 보내요 → 누가 데려왔는지 기록 */
 export function malangRef(): string | undefined {
   try { const r = JSON.parse(localStorage.getItem("malangRef") ?? "null"); if (r && Date.now() - r.t < 7 * 864e5) return r.u; } catch { /* 없음 */ }
+}
+
+/** '답장 받을 트리 만들기'를 누르고 왔으면 답장해 줄 친구 이름 → 가입 화면에서도 왜 만드는지 이어서 보여 줘요 */
+export function useReplyFrom(): string | null {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    try { const r = JSON.parse(localStorage.getItem("malangReply") ?? "null"); if (r?.n && Date.now() - r.t < 864e5) setName(String(r.n)); } catch { /* 없음 */ }
+  }, []);
+  return name;
 }
 
 export default function AuthForm({ mode, kakao, notice }: { mode: "login" | "signup"; kakao: boolean; notice?: string }) {
@@ -18,6 +27,7 @@ export default function AuthForm({ mode, kakao, notice }: { mode: "login" | "sig
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
   const signup = mode === "signup";
+  const replyFrom = useReplyFrom();
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -35,7 +45,7 @@ export default function AuthForm({ mode, kakao, notice }: { mode: "login" | "sig
       <form className="card" onSubmit={submit}>
         {signup && <QuestSteps done={0} />}
         <h1>{signup ? "🎄 회원가입" : "🎅 로그인"}</h1>
-        <p className="sub">{signup ? "가입하면 바로 트리를 꾸밀 수 있어요!" : "다시 만나서 반가워요"}</p>
+        <p className="sub">{replyFrom ? `💌 ${replyFrom}님의 답장을 받을 트리를 만들어요` : signup ? "가입하면 바로 트리를 꾸밀 수 있어요!" : "다시 만나서 반가워요"}</p>
         {error && <p className="error" role="alert">{error}</p>}
         {kakao && <><KakaoButton /><div className="or">{signup ? "또는 아이디로 가입" : "또는 아이디로 로그인"}</div></>}
         <label className="field">
