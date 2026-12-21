@@ -530,9 +530,9 @@ export default function TreeScene(props: Props) {
       if (selBox) selBox.update();
       backdropUpdate(t);
 
-      glow.intensity = THREE.MathUtils.lerp(glow.intensity, hovered ? 4 : 0, 0.2);
+      glow.intensity = THREE.MathUtils.lerp(glow.intensity, hovered ? 0.4 : 0, 0.15); // 살짝만 (세게 하면 번짐이 겹쳐서 눈이 부셔요)
       if (hovered) {
-        glow.position.copy(hovered.position).add(new THREE.Vector3(0, 0.1, 0).addScaledVector(hovered.position.clone().setY(0).normalize(), 0.4));
+        glow.position.copy(hovered.position).add(new THREE.Vector3(0, 0.2, 0).addScaledVector(hovered.position.clone().setY(0).normalize(), 1.25)); // 장식에 바짝 붙이면 하얗게 타요
         const v = hovered.position.clone().add(new THREE.Vector3(0, 0.45, 0)).project(camera);
         label.textContent = `💌 From. ${hovered.userData.from || "비밀 🤫"}`;
         label.style.transform = `translate(-50%, -100%) translate(${((v.x + 1) / 2) * host.clientWidth}px, ${((1 - v.y) / 2) * host.clientHeight}px)`;
