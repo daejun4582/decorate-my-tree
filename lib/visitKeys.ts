@@ -1,7 +1,7 @@
 // 관심·체류시간 기록의 이름표 (서버/브라우저 공용). 여기 없는 이름은 서버가 받지 않아요
 export const SCREENS = { home: "첫 화면", tree: "친구 트리", mine: "내 트리", edit: "꾸미기", play: "말랑 놀이터", friends: "친구 찾기", join: "가입·로그인" } as const;
 export type Screen = keyof typeof SCREENS;
-export const ACTS = { spin: "트리 만지기·돌려 보기", malang: "말랑이 만지기", letter: "장식(편지) 눌러 보기", write: "편지 쓰기 창 열기", music: "음악 켜고 끄기", setting: "말랑이 설정 열기", mission: "미션 도감 열기", kakao: "카톡으로 보내기 누르기", insta: "인스타로 보내기 누르기" } as const;
+export const ACTS = { spin: "트리 만지기·돌려 보기", malang: "말랑이 만지기", letter: "장식(편지) 눌러 보기", write: "편지 쓰기 창 열기", peekwrite: "장식 보다가 편지 달기 누르기", music: "음악 켜고 끄기", setting: "말랑이 설정 열기", mission: "미션 도감 열기", kakao: "카톡으로 보내기 누르기", insta: "인스타로 보내기 누르기" } as const;
 export type Act = keyof typeof ACTS;
 /** 한 번 방문해서 이만큼(초) 넘게 머물렀는지 */
 export const STAYS = [10, 30, 60, 180, 600] as const;

@@ -9,23 +9,30 @@ const FILES = {
 } as const;
 type Group = keyof typeof FILES;
 
-const MUTE_KEY = "malangMute";
-const VOL_KEY = "malangSfxVol";
-/** 효과음 크기 0~1 (🧸 세부 설정·놀이터에서 조절, 이 기기에 저장) */
-let volume = 0.8;
-try { const v = parseFloat(localStorage.getItem(VOL_KEY) ?? ""); if (v >= 0 && v <= 1) volume = v; } catch { /* 저장이 안 되는 환경 */ }
+// 소리는 두 가지로 나뉘어요 (모두 이 기기에 저장)
+// - 말랑이 소리(쥐기·늘리기·놓기): 처음엔 꺼져 있고, 켜고 끄기와 크기를 정할 수 있어요
+// - 버튼 소리(도각): 처음부터 작게 나고, 켜고 끌 수만 있어요
+const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* 저장이 안 되는 환경 */ } };
+const ON_KEY = "malangSquishOn", UI_KEY = "malangUiOn", VOL_KEY = "malangSfxVol";
+const OLD_MUTE = read("malangMute"); // 둘로 나누기 전의 설정: 직접 켜거나 껐던 사람은 그대로 이어 가요
+const UI_GAIN = 0.35;
+/** 말랑이 소리 크기 0~1 */
+let volume = 0.3;
+const savedVol = parseFloat(read(VOL_KEY) ?? "");
+if (savedVol >= 0 && savedVol <= 1) volume = savedVol;
+let muted = (read(ON_KEY) ?? (OLD_MUTE === "0" || (OLD_MUTE === null && read(VOL_KEY) !== null) ? "1" : "0")) !== "1";
+let uiOn = (read(UI_KEY) ?? (OLD_MUTE === "1" ? "0" : "1")) === "1";
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 const bufs = new Map<string, AudioBuffer>();
-let loading = false;
+const loading = new Set<Group>();
 let lastSquish = 0;
-let muted = false;
-try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch { /* 저장이 안 되는 환경 */ }
 
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
 
-/** 첫 터치 때 소리를 켜고 파일을 불러와요 (브라우저는 사용자가 만지기 전엔 소리를 막아요) */
-function unlock(): AudioContext | null {
+/** 첫 터치 때 소리를 켜고 그 종류의 파일만 불러와요 (브라우저는 사용자가 만지기 전엔 소리를 막아요) */
+function unlock(group: Group): AudioContext | null {
   if (typeof window === "undefined") return null;
   if (!ctx) {
     const A = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -33,13 +40,13 @@ function unlock(): AudioContext | null {
     ctx = new A();
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -10; comp.ratio.value = 10;
-    master = ctx.createGain(); master.gain.value = 0.9 * volume;
+    master = ctx.createGain(); master.gain.value = 0.9;
     master.connect(comp).connect(ctx.destination);
   }
   if (ctx.state === "suspended") void ctx.resume();
-  if (!loading) {
-    loading = true;
-    for (const name of Object.values(FILES).flat()) {
+  if (!loading.has(group)) {
+    loading.add(group);
+    for (const name of FILES[group]) {
       fetch(`/malang/sfx/${name}.mp3`)
         .then((r) => r.arrayBuffer())
         .then((a) => ctx!.decodeAudioData(a))
@@ -51,7 +58,7 @@ function unlock(): AudioContext | null {
 }
 
 function play(group: Group, rate: number, vol: number) {
-  if (muted || !unlock() || !ctx || !master) return;
+  if (!unlock(group) || !ctx || !master) return;
   const ready = FILES[group].filter((n) => bufs.has(n));
   if (!ready.length) return;
   const s = ctx.createBufferSource(), g = ctx.createGain();
@@ -65,21 +72,23 @@ export const malangSound = {
   get volume() { return volume; },
   setVolume(v: number) {
     volume = Math.max(0, Math.min(1, v));
-    if (master) master.gain.value = 0.9 * volume;
-    try { localStorage.setItem(VOL_KEY, String(volume)); } catch { /* 무시 */ }
+    write(VOL_KEY, String(volume));
   },
   setMuted(v: boolean) {
     muted = v;
-    try { localStorage.setItem(MUTE_KEY, v ? "1" : "0"); } catch { /* 무시 */ }
+    write(ON_KEY, v ? "0" : "1");
+    if (!v) { unlock("toy"); unlock("slime"); unlock("wrap"); } // 켜는 순간 미리 불러와서 첫 만지기부터 소리가 나게
   },
-  unlock,
-  press() { play("toy", 0.85 + Math.random() * 0.3, 0.9); },
-  release(pulled = 0) { play("wrap", 0.95 + Math.random() * 0.2 - pulled * 0.15, 0.85); },
+  get uiOn() { return uiOn; },
+  setUi(v: boolean) { uiOn = v; write(UI_KEY, v ? "1" : "0"); },
+  press() { if (!muted) play("toy", 0.85 + Math.random() * 0.3, 0.9 * volume); },
+  release(pulled = 0) { if (!muted) play("wrap", 0.95 + Math.random() * 0.2 - pulled * 0.15, 0.85 * volume); },
   squish(level: number) {
+    if (muted) return;
     const now = performance.now();
     if (now - lastSquish < 240) return;
     lastSquish = now;
-    play("slime", 1.05 - level * 0.2, 0.22 + level * 0.18);
+    play("slime", 1.05 - level * 0.2, (0.22 + level * 0.18) * volume);
   },
-  ui() { play("key", 0.95 + Math.random() * 0.1, 0.7); },
+  ui() { if (uiOn) play("key", 0.95 + Math.random() * 0.1, UI_GAIN); },
 };

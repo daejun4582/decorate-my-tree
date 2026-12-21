@@ -7,7 +7,7 @@ import { createMalangEngine, type MalangEngine } from "@/lib/malangEngine";
 import { malangSound } from "@/lib/malangSound";
 import { malangBgm } from "@/lib/malangBgm";
 import MissionButton from "@/components/MissionBook";
-import MalangVolume from "@/components/MalangVolume";
+import MalangVolume, { UiSoundToggle } from "@/components/MalangVolume";
 import { addSquish } from "@/lib/malangSquish";
 import { BASE_ACCS, DEFAULT_ACC, MALANG_ACCS, MALANG_BOTTOM, MALANG_FRIENDS, isMalangAcc, missionFor, isMalangFriend, malangArt, malangName, type MalangAcc, type MalangFriend } from "@/lib/malang";
 
@@ -174,10 +174,13 @@ export default function MalangPlayground() {
           <section className="mpl-sec">
             <h2>소리</h2>
             <div className="mpl-sound">
-              <span>효과음</span>
-              <button className={`mpl-icon ${!muted ? "on" : ""}`} aria-pressed={!muted} aria-label={muted ? "효과음 켜기" : "효과음 끄기"}
-                onClick={() => { malangSound.setMuted(!muted); setMuted(!muted); if (muted) malangSound.ui(); }}>{muted ? "🔇" : "🔊"}</button>
-              <MalangVolume kind="sfx" className="dark" />
+              <span>버튼</span>
+              <UiSoundToggle className="mpl-icon" />
+              <span className="mpl-sound-note">누를 때 도각 소리</span>
+              <span>말랑이</span>
+              <button className={`mpl-icon ${!muted ? "on" : ""}`} aria-pressed={!muted} aria-label={muted ? "말랑이 소리 켜기" : "말랑이 소리 끄기"}
+                onClick={() => { malangSound.setMuted(!muted); setMuted(!muted); malangSound.ui(); }}>{muted ? "🔇" : "🔊"}</button>
+              <MalangVolume kind="sfx" className="dark" onWake={() => setMuted(false)} />
               <span />
               <span>캐럴</span>
               <button className={`mpl-icon ${bgm.on ? "on" : ""}`} aria-pressed={bgm.on} aria-label={bgm.on ? "캐럴 끄기" : "캐럴 틀기"} title={bgm.on ? bgm.title : "캐럴 꺼짐"}

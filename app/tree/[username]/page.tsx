@@ -256,6 +256,7 @@ export default function TreePage() {
       )}
 
       {reading && <ReadLetter letter={reading} isOwner={isOwner} canRead={canRead} to={owner.nickname} dd={dd} onClose={() => setReading(null)}
+        onWrite={() => { track.act("peekwrite"); setReading(null); setWriting(true); }}
         onDelete={async () => {
           if (!confirm(`${reading.from}님의 편지를 지울까요? 되돌릴 수 없어요.`)) return;
           const res = await fetch(`/api/letters/${owner.username}?id=${encodeURIComponent(reading.id)}`, { method: "DELETE" }).catch(() => null);
@@ -406,7 +407,7 @@ function WriteLetter({ to, username, onClose, onDone }: { to: string; username: 
   );
 }
 
-function ReadLetter({ letter, isOwner, canRead, to, dd, onClose, onDelete }: { letter: PublicLetter; isOwner: boolean; canRead: boolean; to: string; dd: number; onClose: () => void; onDelete: () => void }) {
+function ReadLetter({ letter, isOwner, canRead, to, dd, onClose, onWrite, onDelete }: { letter: PublicLetter; isOwner: boolean; canRead: boolean; to: string; dd: number; onClose: () => void; onWrite: () => void; onDelete: () => void }) {
   const p = getPaper(letter.paper);
   const orn = LETTER_ORNAMENTS.find((o) => o.key === letter.ornament);
   return (
@@ -425,6 +426,12 @@ function ReadLetter({ letter, isOwner, canRead, to, dd, onClose, onDelete }: { l
           </div>
           <div className="from">From. {letter.from || "비밀 🤫"}</div>
         </div>
+        {!isOwner && (
+          <div className="peek-write">
+            <p>{to}님에게 한마디 남겨 볼까요?<br />가입 없이 바로 쓸 수 있어요</p>
+            <button type="button" className="btn block" onClick={onWrite}>💌 나도 편지 달기</button>
+          </div>
+        )}
         {isOwner && letter.id !== SANTA_ID && <button type="button" className="letter-del" onClick={onDelete}>이 편지 지우기</button>}
       </div>
     </div>

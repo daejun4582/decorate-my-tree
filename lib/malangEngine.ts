@@ -19,6 +19,8 @@ export type MalangEngine = {
   setPad(px: number): void;
   /** 반가워서 출렁 (새 편지가 왔을 때 등) */
   bounce(amount?: number): void;
+  /** 보이지 않는 손가락이 한 번 꾹 눌렀다 놓기 (만질 수 있다는 걸 보여 줄 때. 소리·횟수는 없어요) */
+  poke(): void;
   /** 그림 판 기준 말랑이 머리 꼭대기 높이(아래에서 px) — 말풍선 자리 */
   headHeight(): number;
   destroy(): void;
@@ -60,6 +62,7 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) nodes.push({ u: i / N, v: j / N, x: 0, y: 0, vx: 0, vy: 0 });
   const body = { x: 0, vx: 0 };
   const touches = new Map<number, Touch>();
+  let demo: Touch | null = null, demoTimer: ReturnType<typeof setTimeout> | undefined; // poke() 의 보이지 않는 손가락
   let impact = 0, rub = 0, hovering = false;
 
   // ── WebGL ──
@@ -202,7 +205,7 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
 
   // ── 물리 (1 = 1/60초) ──
   function simulate(rate: number, now: number) {
-    const list = [...touches.values()];
+    const list = demo && !touches.size ? [demo] : [...touches.values()];
     let tx = 0;
     if (list.length) { for (const p of list) tx += p.dx * 0.28; tx = Math.max(-S * 0.6, Math.min(S * 0.6, tx / list.length)); }
     body.vx += (tx - body.x) * (list.length ? 0.08 : 0.03) * rate;
@@ -292,9 +295,15 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
     setSize(px) { sizePx = px; layout(); },
     setPad(px) { padR = px; layout(); },
     bounce(amount = 0.14) { impact = Math.max(impact, amount); },
+    poke() {
+      if (!ready || touches.size) return;
+      demo = { u: 0.5, v: 0.6, sx: 0, sy: 0, dx: 0, dy: 0, lx: 0, ly: 0, time: performance.now() - 200, stretched: false };
+      clearTimeout(demoTimer);
+      demoTimer = setTimeout(() => { demo = null; impact = Math.max(impact, 0.08); }, 480);
+    },
     headHeight() { return H - (baseY + T * 0.04); },
     destroy() {
-      dead = true;
+      dead = true; clearTimeout(demoTimer);
       cancelAnimationFrame(raf); ro.disconnect();
       window.removeEventListener("pointerdown", onDown, { capture: true });
       window.removeEventListener("pointermove", onMove, { capture: true });

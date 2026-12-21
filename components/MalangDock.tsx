@@ -11,7 +11,7 @@ import { createMalangEngine, type MalangEngine } from "@/lib/malangEngine";
 import { malangSound } from "@/lib/malangSound";
 import { addSquish } from "@/lib/malangSquish";
 import { malangBgm } from "@/lib/malangBgm";
-import MalangVolume from "@/components/MalangVolume";
+import MalangVolume, { UiSoundToggle } from "@/components/MalangVolume";
 import { QuestScene, type Scene } from "@/components/MalangQuest";
 import { track } from "@/lib/track";
 import { malangBus, useMalangTree, type MalangDid } from "@/lib/malangBus";
@@ -47,6 +47,7 @@ const FUN = [
 // ⚙️ 설정창·놀이터를 알려 주는 말 (버튼이 달린 말풍선으로 나와요)
 const TIP_SIZE = ["저를 더 크게 보고 싶으면 발밑 ⚙️ 설정에서 크기를 바꿔 봐요!", "너무 크거나 작으면 ⚙️ 설정에서 크기를 고를 수 있어요"];
 const TIP_PLAY = ["저를 크~게 마음껏 주무르고 싶으면 말랑 놀이터로 와요!", "말랑 놀이터에 가면 저를 화면 가득 만질 수 있어요 🎮"];
+const COAX = "저를 만져 보세요! 꾹 누르면 말랑해요"; // 아직 한 번도 안 만져 본 사람에게
 const STRETCH = ["으아~ 늘어난다!", "띠용!", "쭈욱~", "놓으면 돌아가요~", "어디까지 늘어나나 볼까요?"];
 
 function ddayLines(d: number) {
@@ -107,6 +108,8 @@ export default function MalangDock() {
   const [tour, setTour] = useState<number | null>(null);
   const [bgm, setBgm] = useState({ on: false, title: "" });
   const tourRef = useRef(tour); tourRef.current = tour;
+  const [coax, setCoax] = useState(false); // '만져 보세요' 하면서 혼자 말랑말랑 움직이는 중
+  const firstTouch = useRef(false);
   const [atTop, setAtTop] = useState(true); // 첫 화면(랜딩) 맨 위에선 큰 버튼 위에 서 있다가, 내리면 구석으로 가요
   useEffect(() => {
     if (pathname !== "/") return;
@@ -350,7 +353,7 @@ export default function MalangDock() {
     if (ref && /^[a-z0-9_]{3,20}$/.test(ref)) local.set("malangRef", { u: ref, t: Date.now() });
     closeScene();
     const loaded = load();
-    setOpen(false); setMoving(false);
+    setOpen(false); setMoving(false); setCoax(false);
     setBubble((b) => (b?.guide ? null : b)); // 앞 화면에서 하던 안내는 접어요
     if (tourRef.current !== null && pathname !== "/edit") { setTour(null); spot(""); }
     if (pathname === "/edit") void loaded.then(() => { if (location.pathname === "/edit") beginEdit(); });
@@ -377,6 +380,10 @@ export default function MalangDock() {
       anchor: "corner",
       size: px,
       pad,
+      onGrab: () => {
+        setCoax(false);
+        if (!local.get("malangTouched", false)) { local.set("malangTouched", true); firstTouch.current = true; setLine(null); }
+      },
       onStretch: () => say(pick(STRETCH)),
       onRelease: (moved) => {
         addSquish(!!stRef.current.user); track.act("malang");
@@ -385,6 +392,14 @@ export default function MalangDock() {
         local.set("malangToday", { d: today, n: cnt });
         if (cnt === 10 || cnt === 50 || cnt === 100) { say(`오늘 ${cnt}번째 말랑이에요! 🎉`, 2.6); return; }
         if (tourRef.current !== null) return;
+        // 태어나서 처음 만졌을 때: 늘릴 수도 있다는 걸 알려 줘요
+        if (firstTouch.current) { firstTouch.current = false; if (!moved) { say("말랑하죠? 쭉 잡아당겨도 돼요!", 3.2); return; } }
+        // 소리는 처음에 꺼져 있어요 → 세 번쯤 만져 본 사람에게 딱 한 번만 켤 수 있다고 알려 줘요
+        if (cnt >= 3 && malangSound.muted && !bubbleRef.current?.guide && !local.get("malangTipSound", false)) {
+          local.set("malangTipSound", true);
+          show({ text: "만지면 말랑한 소리도 나요. 켜 볼까요?", action: { label: "🔊 소리 켜기", run: () => { malangSound.setMuted(false); setMuted(false); malangSound.press(); } } }, 7);
+          return;
+        }
         // 오늘 처음 5번 만지면 놀이터를, 처음 크게 늘이면 크기 바꾸기를 알려 줘요
         if (cnt === 5) { showTip("play"); return; }
         if (moved) {
@@ -405,7 +420,7 @@ export default function MalangDock() {
     shownArt.current = `${s.friend}_${s.acc}`;
     engine.setArt(malangArt(s.friend, s.acc), MALANG_BOTTOM[s.friend]).then(() => setHead(engine.headHeight())).catch(() => {});
     // 첫 인사 (세션마다 한 번)
-    let hello: ReturnType<typeof setTimeout> | undefined;
+    let hello: ReturnType<typeof setTimeout> | undefined, coaxing: ReturnType<typeof setTimeout> | undefined;
     try {
       if (!sessionStorage.getItem("malangHello")) {
         sessionStorage.setItem("malangHello", "1");
@@ -421,11 +436,24 @@ export default function MalangDock() {
           else if (st0.user && !st0.kakaoLinked && !/^\/(account|edit|forgot)/.test(location.pathname)) show({ text: "카카오를 연결해 두면 비밀번호를 잊어도 걱정 없어요!", action: { label: "💬 카카오 연결하기", href: "/account" }, guide: true });
           else say(contextLine(), 3);
         }, 1400);
+        // 아직 만져 본 적 없으면 인사 대신 '만져 보세요'부터 말해요 (원래 안내는 그 뒤에 이어져요)
+        if (!local.get("malangTouched", false) && !local.get("malangToday", null)) coaxing = setTimeout(() => {
+          if (tourRef.current !== null || sceneRef.current || document.querySelector(".modal-bg") || /^\/(edit|login|signup|welcome|forgot|account|admin)/.test(location.pathname)) return;
+          say(COAX, 6); setCoax(true);
+        }, 1450);
       }
     } catch { /* 저장이 안 되면 인사는 건너뛰어요 */ }
-    return () => { if (hello) clearTimeout(hello); engine.destroy(); engineRef.current = null; };
+    return () => { clearTimeout(hello); clearTimeout(coaxing); engine.destroy(); engineRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
+
+  // '만져 보세요': 말하는 동안 1.5초마다 혼자 눌렸다 튀어 올라요 (6초 뒤나 화면을 옮기면 끝)
+  useEffect(() => {
+    if (!coax) return;
+    const poke = () => engineRef.current?.poke();
+    const first = setTimeout(poke, 450), t = setInterval(() => setTimeout(poke, 450), 1500), end = setTimeout(() => setCoax(false), 6000);
+    return () => { clearTimeout(first); clearInterval(t); clearTimeout(end); };
+  }, [coax]);
 
   // 친구·꾸미기·크기가 바뀌면 그림/크기만 바꿔요
   const artKey = `${st.friend}_${st.acc}`;
@@ -495,7 +523,7 @@ export default function MalangDock() {
       setPos({ fx: clamp((d.r - dx - 6) / free.x, 0, 1), fy: clamp((d.b - dy - 42) / free.y, 0, 1) });
     },
     onPointerUp: () => {
-      if (drag.current?.on) { if (pos) local.set("malangPos", pos); engineRef.current?.bounce(0.16); malangSound.release(0.3); }
+      if (drag.current?.on) { if (pos) local.set("malangPos", pos); engineRef.current?.bounce(0.16); malangSound.ui(); }
       drag.current = null;
     },
     onPointerCancel: () => { if (drag.current?.on && pos) local.set("malangPos", pos); drag.current = null; },
@@ -654,11 +682,15 @@ export default function MalangDock() {
           <div className="mp-label">소리</div>
           <div className="mp-set">
             <div className="mp-row">
-              <span className="mp-row-k">효과음</span>
+              <span className="mp-row-k">버튼</span>
+              <div className="mp-vol-row"><UiSoundToggle className="mp-chip icon" /><span className="mp-sub">누를 때 도각 소리</span></div>
+            </div>
+            <div className="mp-row">
+              <span className="mp-row-k">말랑이</span>
               <div className="mp-vol-row">
-                <button className={`mp-chip icon ${!muted ? "on" : ""}`} aria-pressed={!muted} aria-label={muted ? "효과음 켜기" : "효과음 끄기"} title={muted ? "효과음 꺼짐" : "효과음 켜짐"}
-                  onClick={() => { malangSound.setMuted(!muted); setMuted(!muted); if (muted) malangSound.ui(); }}>{muted ? "🔇" : "🔊"}</button>
-                <MalangVolume kind="sfx" />
+                <button className={`mp-chip icon ${!muted ? "on" : ""}`} aria-pressed={!muted} aria-label={muted ? "말랑이 소리 켜기" : "말랑이 소리 끄기"} title={muted ? "말랑이 소리 꺼짐" : "말랑이 소리 켜짐"}
+                  onClick={() => { malangSound.setMuted(!muted); setMuted(!muted); malangSound.ui(); }}>{muted ? "🔇" : "🔊"}</button>
+                <MalangVolume kind="sfx" onWake={() => setMuted(false)} />
               </div>
             </div>
             <div className="mp-row">
