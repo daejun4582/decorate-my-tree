@@ -1,5 +1,6 @@
 "use client";
 // 말랑 놀이터 — 말랑 친구를 화면 가득 크게 주물러 보는 곳 (로그인 없이 누구나)
+import { track } from "@/lib/track";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createMalangEngine, type MalangEngine } from "@/lib/malangEngine";
@@ -180,7 +181,7 @@ export default function MalangPlayground() {
               <span />
               <span>캐럴</span>
               <button className={`mpl-icon ${bgm.on ? "on" : ""}`} aria-pressed={bgm.on} aria-label={bgm.on ? "캐럴 끄기" : "캐럴 틀기"} title={bgm.on ? bgm.title : "캐럴 꺼짐"}
-                onClick={() => malangBgm.set(!bgm.on)}>{bgm.on ? "🎵" : "🔈"}</button>
+                onClick={() => { track.act("music"); malangBgm.set(!bgm.on); }}>{bgm.on ? "🎵" : "🔈"}</button>
               <MalangVolume kind="bgm" className="dark" />
               <button className="mpl-icon" onClick={() => malangBgm.next()} disabled={!bgm.on} aria-label="다음 곡" title={`다음 곡 (지금: ${bgm.title})`}>⏭</button>
             </div>

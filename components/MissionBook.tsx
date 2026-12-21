@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EMPTY_METRICS, MALANG_MISSIONS, malangArt, missionDone, nextMission, rewardName, type MalangMission } from "@/lib/malang";
+import { track } from "@/lib/track";
 import { useMalangMine, useMalangTree } from "@/lib/malangBus";
 
 /** 진행도가 적힌 버튼. 누르면 도감이 열려요 */
@@ -15,7 +16,7 @@ export default function MissionButton({ className = "" }: { className?: string }
   const done = MALANG_MISSIONS.filter((m) => missionDone(m, x)).length;
   return (
     <>
-      <button type="button" className={`mission-btn ${className}`} onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <button type="button" className={`mission-btn ${className}`} onClick={() => { track.act("mission"); setOpen(true); }} aria-haspopup="dialog">
         🏆 미션 <b>{done}/{MALANG_MISSIONS.length}</b>
       </button>
       {/* 버튼이 있는 줄보다 위에 뜨도록 body 에 바로 그려요 */}

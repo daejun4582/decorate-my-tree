@@ -103,6 +103,9 @@ async function readSession(): Promise<{ name: string; at: number } | null> {
   return { name, at: parts.length === 2 ? parseInt(time, 36) : 0 };
 }
 
+/** 쿠키에 적힌 아이디만 (DB 확인 없이). 권한 확인에는 쓰지 마세요 */
+export const sessionName = async (): Promise<string | null> => (await readSession())?.name ?? null;
+
 /** 로그인한 회원 (없으면 null). 비밀번호를 바꾸기 전에 한 로그인, 탈퇴한 계정의 로그인은 통하지 않아요 */
 export async function currentUser(): Promise<User | null> {
   const s = await readSession();

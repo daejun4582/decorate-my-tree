@@ -1,11 +1,17 @@
 // 운영자 현황판 — 숫자만 보여 줘요 (누가 무슨 편지를 썼는지는 안 나와요)
 import type { AdminStats as Stats } from "@/lib/db";
+import { ACTS, SCREENS, STAYS } from "@/lib/visitKeys";
 
+const time = (sec: number) => (sec < 60 ? `${Math.round(sec)}초` : `${Math.floor(sec / 60)}분 ${Math.round(sec % 60)}초`);
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
 
 export default function AdminStats({ s }: { s: Stats }) {
   const today = s.days[0];
   const max = Math.max(1, ...s.days.map((d) => Math.max(d.users, d.letters)));
+  const v = (k: string) => s.visit[k] ?? 0, visits = v("visit");
+  const totalSec = Object.keys(SCREENS).reduce((a, k) => a + v(`sec:${k}`), 0);
+  const acts = Object.entries(ACTS).map(([k, name]) => ({ name, n: v(`act:${k}`) })).sort((a, b) => b.n - a.n);
+  const screens = Object.entries(SCREENS).map(([k, name]) => ({ name, views: v(`view:${k}`), sec: v(`sec:${k}`) })).sort((a, b) => b.sec - a.sec);
   const cards = [
     { k: "가입", n: s.users, today: today.users },
     { k: "편지", n: s.letters, today: today.letters },
@@ -38,6 +44,29 @@ export default function AdminStats({ s }: { s: Stats }) {
           ))}
         </tbody>
       </table>
+
+      <h2>무엇에 관심 있나요 <small>최근 7일</small></h2>
+      {visits ? (<>
+        <p className="as-note">방문 <b>{visits.toLocaleString()}번</b> · 한 번에 평균 <b>{time(totalSec / visits)}</b> 머물러요</p>
+        <table className="as-act">
+          <thead><tr><th scope="col">해 본 일</th><th scope="col">방문 중 비율</th></tr></thead>
+          <tbody>
+            {acts.map((a) => (
+              <tr key={a.name}><th scope="row">{a.name}</th><td><i className="u" style={{ width: `${Math.min(1, a.n / visits) * 55}%` }} />{pct(a.n, visits)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <table className="as-link">
+          <thead><tr><th scope="col">화면</th><th scope="col">본 횟수</th><th scope="col">평균 시간</th></tr></thead>
+          <tbody>
+            {screens.map((x) => <tr key={x.name}><th scope="row">{x.name}</th><td>{x.views.toLocaleString()}</td><td>{x.views ? time(x.sec / x.views) : "-"}</td></tr>)}
+          </tbody>
+        </table>
+        <ul className="as-stay">
+          {STAYS.map((x) => <li key={x}>{x < 60 ? `${x}초` : `${x / 60}분`} 넘게 머문 방문 <b>{pct(v(`stay:${x}`), visits)}</b></li>)}
+        </ul>
+      </>) : <p className="as-note">아직 쌓인 기록이 없어요.</p>}
+      <p className="as-note">화면을 켜 두고 1분 동안 안 만지면 시간을 멈춰요. 운영자로 로그인하고 본 건 안 세요.</p>
 
       <h2>링크 공유</h2>
       <table className="as-link">

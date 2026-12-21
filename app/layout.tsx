@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Jua, Gowun_Dodum } from "next/font/google";
 import "./globals.css";
 import MalangDock from "@/components/MalangDock";
+import VisitCounter from "@/components/VisitCounter";
 
 const jua = Jua({ weight: "400", subsets: ["latin"], variable: "--font-title", display: "swap" });
 const gowun = Gowun_Dodum({ weight: "400", subsets: ["latin"], variable: "--font-body", display: "swap" });
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         {/* 어디서나 따라다니는 말랑 비서 (화면을 옮겨도 이어져요) */}
         <MalangDock />
+        <VisitCounter />
       </body>
     </html>
   );

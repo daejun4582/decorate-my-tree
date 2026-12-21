@@ -24,6 +24,7 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 export const malangBus = {
+  getTree: () => tree,
   setTree(info: MalangTreeInfo | null) { tree = info; emit(); },
   /** 비서가 불러온 내 미션 진행도 → 내 트리 화면의 미션 줄과 미션 도감이 써요 */
   setMine(v: Mine | null) { if (JSON.stringify(mine) !== JSON.stringify(v)) { mine = v; emit(); } },

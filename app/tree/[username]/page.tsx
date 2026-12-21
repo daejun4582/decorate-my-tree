@@ -9,6 +9,7 @@ import { LETTER_ORNAMENTS } from "@/lib/ornaments";
 import { LETTER_SIZES } from "@/lib/types";
 import { SANTA_ID } from "@/lib/santa";
 import { pushRecent } from "@/lib/recent";
+import { track } from "@/lib/track";
 import { malangBus, useMalangShared } from "@/lib/malangBus";
 import { QuestSteps } from "@/components/MalangQuest";
 import MissionButton from "@/components/MissionBook";
@@ -90,6 +91,7 @@ export default function TreePage() {
   }, [data]);
   useEffect(() => () => malangBus.setTree(null), []);
   const everShared = useMalangShared();
+  useEffect(() => { if (writing) track.act("write"); }, [writing]);
   const shareRef = useRef<() => Promise<void>>(async () => {});
 
   async function toggleFriend() {
@@ -161,8 +163,8 @@ export default function TreePage() {
   const questing = isOwner && everShared === false; // 마지막 미션(링크 보내기)이 남았어요
 
   return (
-    <main className="stage" onPointerDown={(e) => { if ((e.target as HTMLElement).tagName === "CANVAS") setTouched(true); }}>
-      <TreeScene tree={tree} letters={letters} mode="view" onLetterClick={setReading} />
+    <main className="stage" onPointerDown={(e) => { if ((e.target as HTMLElement).tagName === "CANVAS") { setTouched(true); track.act("spin"); } }}>
+      <TreeScene tree={tree} letters={letters} mode="view" onLetterClick={(l) => { track.act("letter"); setReading(l); }} />
 
       <header className="topbar">
         <div>

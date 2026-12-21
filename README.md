@@ -112,7 +112,7 @@ http://localhost:3000 — `DATABASE_URL` 이 없으면 데이터가 `.data/` 폴
 | `letters` | 편지 (트리 주인별) |
 | `friends` | ⭐ 저장한 친구 트리 |
 | `malang` | 내 말랑이(친구·꾸미기)와 미션 진행도 |
-| `stats` | 링크 보내기·열기·편지 횟수 (날짜별 숫자만) |
+| `stats` | 링크 공유 횟수, 화면별 체류시간, 써 본 기능 (날짜별 숫자만. `lib/track.ts`, `lib/visitKeys.ts`) |
 | `kakao` | 카카오 회원번호 ↔ 아이디 연결 |
 
 예전 Vercel Blob 데이터는 `scripts/migrate-blob-to-postgres.mjs` 로 옮겼어요.

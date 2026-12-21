@@ -379,6 +379,7 @@ export async function malangCounts(username: string): Promise<{ wrote: number; r
 export type AdminStats = {
   users: number; trees: number; letters: number; treesWithLetters: number; shared: number; invited: number;
   invitedToday: number;
+  visit: Record<string, number>; // 최근 7일 관심·체류시간 (lib/visitKeys.ts)
   link: Record<StatKey, { total: number; today: number }>; // 링크 보내기·열기·편지 횟수
   days: { day: string; users: number; letters: number }[]; // 최근 7일, 오늘부터 (한국 시간)
 };
@@ -389,15 +390,29 @@ export type StatKey = (typeof STAT_KEYS)[number];
 type StatRow = { day: string; key: string; n: number };
 const kstDay = (t = Date.now()) => new Date(t + 9 * 3600_000).toISOString().slice(0, 10);
 
-export async function bumpStat(key: StatKey): Promise<void> {
+/** 오늘 숫자에 더하기 (한 번에 여러 개) */
+export async function bumpStats(add: Record<string, number>): Promise<void> {
   const day = kstDay();
   if (!usingPostgres) {
-    const f = `stats/${day}_${key}.json`;
-    return writeJSON(f, { day, key, n: ((await readJSON<StatRow>(f))?.n ?? 0) + 1 });
+    for (const [key, n] of Object.entries(add)) {
+      const f = `stats/${day}_${key.replace(":", "-")}.json`;
+      await writeJSON(f, { day, key, n: ((await readJSON<StatRow>(f))?.n ?? 0) + n });
+    }
+    return;
   }
   const sql = await db();
-  await sql`INSERT INTO stats (day, key, n) VALUES (${day}, ${key}, 1) ON CONFLICT (day, key) DO UPDATE SET n = stats.n + 1`;
+  // 이름 순서대로 넣어요 (동시에 여러 명이 올려도 서로 막히지 않게)
+  const keys = Object.keys(add).sort();
+  await sql`
+    INSERT INTO stats (day, key, n) SELECT ${day}::date, k, v FROM unnest(${keys}::text[], ${keys.map((k) => add[k])}::int[]) AS t(k, v) ORDER BY k
+    ON CONFLICT (day, key) DO UPDATE SET n = stats.n + EXCLUDED.n`;
 }
+/** 최근 7일 관심·체류시간 합계 */
+const visitStats = (rows: StatRow[], from: string) => {
+  const out: Record<string, number> = {};
+  for (const r of rows) if (r.day >= from) out[r.key] = (out[r.key] ?? 0) + r.n;
+  return out;
+};
 const linkStats = (rows: StatRow[]) => Object.fromEntries(STAT_KEYS.map((k) => {
   const mine = rows.filter((r) => r.key === k);
   return [k, { total: mine.reduce((a, r) => a + r.n, 0), today: mine.find((r) => r.day === kstDay())?.n ?? 0 }];
@@ -409,12 +424,13 @@ export async function adminStats(): Promise<AdminStats> {
     const users = await readAll<User>("users/"), malang = await readAll<MalangRec>("malang/");
     const byTree = await Promise.all(users.map((u) => readAll<Letter>(`letters/${u.username}/`)));
     const letters = byTree.flat(), on = (l: { createdAt: string }[], day: string) => l.filter((x) => kstDay(Date.parse(x.createdAt)) === day).length;
+    const st = await readAll<StatRow>("stats/");
     return {
       users: users.length, trees: users.filter((u) => u.hasTree).length, letters: letters.length,
       treesWithLetters: byTree.filter((l) => l.length).length,
       shared: malang.filter((m) => m.shared).length, invited: malang.filter((m) => m.referredBy).length,
       invitedToday: (await Promise.all(users.filter((u) => kstDay(Date.parse(u.createdAt)) === days[0]).map((u) => readJSON<MalangRec>(`malang/${u.username}.json`)))).filter((m) => m?.referredBy).length,
-      link: linkStats(await readAll<StatRow>("stats/")),
+      link: linkStats(st), visit: visitStats(st, days[6]),
       days: days.map((day) => ({ day, users: on(users, day), letters: on(letters, day) })),
     };
   }
@@ -433,7 +449,7 @@ export async function adminStats(): Promise<AdminStats> {
     sql`SELECT to_char(created_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS day, count(*)::int AS n FROM users WHERE created_at >= ${from}::timestamptz GROUP BY 1`,
     sql`SELECT to_char(created_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS day, count(*)::int AS n FROM letters WHERE created_at >= ${from}::timestamptz GROUP BY 1`,
     sql`SELECT to_char(day, 'YYYY-MM-DD') AS day, key, n FROM stats`,
-  ]) as [Omit<AdminStats, "days" | "link">[], { day: string; n: number }[], { day: string; n: number }[], StatRow[]];
+  ]) as [Omit<AdminStats, "days" | "link" | "visit">[], { day: string; n: number }[], { day: string; n: number }[], StatRow[]];
   const n = (rows: { day: string; n: number }[], day: string) => rows.find((r) => r.day === day)?.n ?? 0;
-  return { ...t, link: linkStats(st), days: days.map((day) => ({ day, users: n(u, day), letters: n(l, day) })) };
+  return { ...t, link: linkStats(st), visit: visitStats(st, days[6]), days: days.map((day) => ({ day, users: n(u, day), letters: n(l, day) })) };
 }
