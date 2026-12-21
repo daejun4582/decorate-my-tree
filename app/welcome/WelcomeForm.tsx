@@ -1,4 +1,5 @@
 "use client";
+import { QuestSteps } from "@/components/MalangQuest";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { malangRef } from "@/components/AuthForm";
@@ -25,6 +26,7 @@ export default function WelcomeForm({ nickname }: { nickname: string }) {
   return (
     <main className="center">
       <form className="card" onSubmit={submit}>
+        {!old && <QuestSteps done={0} />}
         <h1>{old ? "🔗 예전 아이디 연결" : "🎄 거의 다 됐어요!"}</h1>
         <p className="sub">{old ? "한 번만 확인하면 다음부터 카카오로 들어와요" : "트리 주소로 쓸 아이디만 정하면 끝이에요"}</p>
         <label className="field">

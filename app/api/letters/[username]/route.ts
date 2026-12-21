@@ -1,7 +1,7 @@
 // 편지 달기 — 친구 트리를 찾아 들어와서 장식(편지)을 달아요 (로그인 없이도 가능)
 import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
-import { currentUsername, getUser } from "@/lib/auth";
+import { currentUsername, getUser, setTicket } from "@/lib/auth";
 import { addLetter, markFriend } from "@/lib/db";
 import { PAPERS } from "@/lib/papers";
 import { isLetterOrnament } from "@/lib/ornaments";
@@ -33,5 +33,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ usernam
   const me = await currentUsername();
   await addLetter(user.username, letter, me);
   if (me && me !== user.username) await markFriend(me, user.username, "wrote");
+  // 로그인 안 하고 썼으면 잠깐 기억해 둬요 → 곧 가입하면 '편지 쓰기' 미션으로 쳐 줘요 (app/api/malang)
+  if (!me) await setTicket("guest_wrote", { to: user.username }, 60);
   return NextResponse.json({ ok: true, letter: { ...letter, memo: undefined } });
 }

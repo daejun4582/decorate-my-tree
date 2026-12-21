@@ -254,6 +254,8 @@ button, input, textarea, select { font: inherit; }
   bottom: max(42px, calc(env(safe-area-inset-bottom, 0px) + 42px)); pointer-events: none; /* 발밑에 ⚙️ 설정 버튼 자리를 비워요 */
 }
 .malang-dock.on-tree { bottom: max(116px, calc(env(safe-area-inset-bottom, 0px) + 116px)); }
+@media (max-width: 600px) { .malang-dock.on-tree { bottom: calc(env(safe-area-inset-bottom, 0px) + 150px); } } /* 폰: 버튼 위 안내 줄까지 안 가리게 */
+body:has(.modal-bg) .malang-dock { z-index: 5; } /* 편지·공유 창이 열리면 창 뒤로 */
 .malang-dock.hidden { width: 150px; height: 40px; }
 .malang-stage { position: absolute; inset: 0; pointer-events: none; }
 .malang-dock .santa-say {
@@ -281,25 +283,42 @@ button, input, textarea, select { font: inherit; }
   border: 0; background: #fff; color: #3a2f52; box-shadow: 0 3px 10px rgba(0,0,0,.25); font-family: var(--font-title); font-size: 14px; white-space: nowrap; cursor: pointer;
 }
 .malang-gear:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
+.malang-gear { touch-action: none; user-select: none; -webkit-user-select: none; }
+/* 자리 옮기기: 말랑이 몸을 덮는 손잡이 */
+.malang-mover { pointer-events: auto; position: absolute; bottom: 0; border: 3px dashed #ffd34d; border-radius: 24px; background: rgba(255,211,77,.14); cursor: move; touch-action: none; padding: 0; }
+.malang-mover:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+/* 말랑이가 화면 왼쪽·위쪽에 있을 때 말풍선 */
+.malang-dock .santa-say.at-left::after { right: auto; left: var(--tail, 26px); }
+.malang-dock .santa-say.below::after { bottom: auto; top: -7px; border: 7px solid transparent; border-bottom-color: #fff; border-top: 0; }
+
+/* ⚙️ 설정창: 머리(✕)와 맨 아래 버튼은 고정, 가운데만 스크롤 */
+.mp-back { pointer-events: auto; position: fixed; inset: 0; border: 0; padding: 0; background: transparent; z-index: 2; cursor: default; }
 .malang-panel {
-  pointer-events: auto; position: absolute; right: 0; bottom: 8px; width: min(300px, calc(100vw - 24px));
-  background: #fff; color: #3a2f52; border-radius: 18px; padding: 12px 14px 14px; box-shadow: 0 12px 32px rgba(0,0,0,.35);
-  display: grid; gap: 8px; animation: fade .15s; max-height: min(70vh, 560px); overflow: auto;
+  --mph: min(600px, 84dvh);
+  pointer-events: auto; position: fixed; z-index: 3; right: var(--pr, 8px); bottom: min(var(--pb, 50px), calc(100dvh - var(--mph) - 12px)); width: 332px;
+  background: #fff; color: #3a2f52; border-radius: 22px; box-shadow: 0 12px 32px rgba(0,0,0,.35); overflow: hidden;
+  display: flex; flex-direction: column; animation: fade .15s; max-height: var(--mph);
 }
-.mp-head { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-title); font-size: 17px; }
-.mp-x { border: 0; background: #f1edf5; color: #3a2f52; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; }
-.mp-label { font-size: 12px; color: #7d7290; margin-top: 2px; }
+.mp-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 14px; display: grid; gap: 8px; align-content: start; }
+@media (max-width: 600px) {
+  .malang-panel { left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom, 0px)); width: auto; }
+  .mp-back { background: rgba(10,5,15,.45); }
+}
+.mp-head { flex: none; display: flex; align-items: center; justify-content: space-between; font-family: var(--font-title); font-size: 19px; padding: 10px 10px 10px 16px; border-bottom: 1px solid #efe9f5; }
+.mp-x { flex: none; border: 0; background: #f1edf5; color: #3a2f52; width: 40px; height: 40px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+.mp-label { font-size: 14px; font-weight: 700; color: #3a2f52; margin-top: 8px; }
+.mp-label:first-child { margin-top: 0; }
 .mp-friends { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .mp-friend { border: 2px solid transparent; background: #f6f2f9; border-radius: 12px; padding: 3px; cursor: pointer; }
 .mp-friend img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
 .mp-friend.on { border-color: #e2607a; background: #fde9ee; }
 .mp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.mp-chip { border: 1px solid #e6dff0; background: #f6f2f9; color: #3a2f52; border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 13px; cursor: pointer; }
+.mp-chip { border: 1px solid #e6dff0; background: #f6f2f9; color: #3a2f52; border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
 .mp-chip.on { background: #e2607a; border-color: #e2607a; color: #fff; }
 .mp-friend:focus-visible, .mp-chip:focus-visible, .mp-x:focus-visible { outline: 3px solid #e2607a; outline-offset: 2px; }
 .mp-note { font-size: 12px; color: #7d7290; }
 /* 세부 설정: 줄마다 이름표 + 버튼 */
-.mp-sub { color: #a99fb8; }
+.mp-sub { color: #7d7290; font-weight: 400; }
 .mp-set { display: grid; gap: 8px; background: #faf7fc; border: 1px solid #efe9f5; border-radius: 14px; padding: 10px; }
 .mp-row { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 8px; }
 .mp-row-k { font-size: 12px; font-weight: 700; color: #6b5f80; }
@@ -316,7 +335,7 @@ button, input, textarea, select { font: inherit; }
 .mp-seg button { border: 0; background: transparent; color: #3a2f52; border-radius: 999px; padding: 5px 0; font: inherit; font-size: 13px; cursor: pointer; }
 .mp-seg button.on { background: #e2607a; color: #fff; box-shadow: 0 2px 6px rgba(226,96,122,.35); }
 .mp-seg button:focus-visible { outline: 3px solid #e2607a; outline-offset: 1px; }
-.mp-play { text-align: center; text-decoration: none; margin-top: 4px; }
+.mp-play { flex: none; text-align: center; text-decoration: none; margin: 10px 14px 14px; }
 @media (max-width: 600px) {
   .malang-dock .santa-say { max-width: 200px; font-size: 14px; }
   .malang-dock .santa-say.guide { max-width: min(250px, calc(100vw - 32px)); }
@@ -392,3 +411,38 @@ a.mp-chip { text-decoration: none; }
 .share-qr .note { margin: 4px 0 8px; }
 .share-url { font-size: 12px; opacity: .7; word-break: break-all; }
 .share-sheet .btn.ghost { background: #efe8f2; color: #3a2f52; box-shadow: none; }
+
+
+/* ── 첫 여행 미션 (components/MalangQuest.tsx) ───────────────────── */
+.quest-steps { list-style: none; display: flex; justify-content: center; gap: 6px; margin: 0; padding: 0; font-size: 13px; }
+.quest-steps li { display: flex; align-items: center; gap: 5px; padding: 5px 11px 5px 5px; border-radius: 999px; background: #f1ebf5; color: #6b5f80; white-space: nowrap; }
+.quest-steps i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; font-style: normal; font-size: 12px; }
+.quest-steps .now { background: #ffd34d; color: #3a2f52; font-weight: 700; }
+.quest-steps .done { background: #dcf3e0; color: #23683a; }
+.quest-steps .done i { background: #2f8f4e; color: #fff; }
+.quest-steps .stamp i { animation: quest-stamp .5s .35s cubic-bezier(.3,1.6,.5,1) both; }
+.card .quest-steps, .panel .quest-steps { margin: 0 0 12px; }
+.panel .quest-steps { margin-top: 8px; }
+.quest-pulse { animation: quest-pulse 1.6s ease-in-out infinite; }
+
+.quest-bg { z-index: 60; overflow: hidden; }
+.quest-card { position: relative; width: 100%; max-width: 380px; max-height: 94dvh; overflow-y: auto; background: var(--card); color: var(--ink); border-radius: 28px; padding: 18px 20px 14px; display: grid; justify-items: center; gap: 12px; text-align: center; animation: quest-in .35s cubic-bezier(.3,1.4,.5,1); }
+.quest-card h2 { font-size: 27px; margin: 0; }
+.quest-card p { margin: 0; line-height: 1.55; font-size: 15px; word-break: keep-all; }
+.quest-malang { width: 150px; height: 150px; margin-bottom: -20px; object-fit: contain; transform-origin: 50% 92%; animation: quest-hop 1.5s ease-in-out infinite; }
+.quest-gifts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.quest-gifts span { display: grid; justify-items: center; font-size: 12px; background: #fff3d1; border-radius: 14px; padding: 5px 8px; animation: quest-stamp .45s cubic-bezier(.3,1.6,.5,1) both; }
+.quest-gifts img { width: 48px; height: 48px; object-fit: contain; }
+.quest-later { border: 0; background: none; color: #6f6475; font: inherit; font-size: 14px; padding: 8px 14px; text-decoration: underline; cursor: pointer; }
+.quest-card button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.quest-confetti { position: absolute; inset: 0; pointer-events: none; }
+.quest-confetti i { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 3px; animation: quest-fall 2.6s ease-in both; }
+.share-guide { display: flex; align-items: center; gap: 10px; background: #fff3d1; border-radius: 16px; padding: 8px 12px; font-size: 14px; line-height: 1.45; word-break: keep-all; }
+.share-guide img { width: 58px; height: 58px; object-fit: contain; flex: none; transform-origin: 50% 92%; animation: quest-hop 1.5s ease-in-out 3; }
+@media (max-width: 380px) { .quest-steps { font-size: 12px; gap: 4px; } .quest-steps li { padding-right: 8px; } }
+@keyframes quest-in { from { transform: translateY(30px) scale(.92); opacity: 0; } }
+@keyframes quest-stamp { from { transform: scale(2.4) rotate(-20deg); opacity: 0; } }
+@keyframes quest-hop { 0%, 100% { transform: scale(1.08, .9); } 35% { transform: translateY(-16px) scale(.95, 1.07); } 55% { transform: translateY(-16px) scale(.97, 1.04); } 80% { transform: scale(1.02, .98); } }
+@keyframes quest-fall { to { transform: translateY(110dvh) rotate(540deg); opacity: .7; } }
+@keyframes quest-pulse { 50% { transform: scale(1.05); box-shadow: 0 0 0 8px rgba(255,211,77,.35); } }
+@media (prefers-reduced-motion: reduce) { .quest-card, .quest-card *, .quest-pulse, .quest-steps *, .share-guide img { animation: none !important; } .quest-confetti { display: none; } }

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import TreeScene, { type Tool } from "@/components/TreeScene";
+import { QuestSteps } from "@/components/MalangQuest";
 import ModelThumb from "@/components/ModelThumb";
 import { ASSETS, HAS_KAYKIT, PASTEL_TREE_KEY, TREE_MODELS, canToggleStar, usesOwnStar, type Category } from "@/lib/assets";
 import { PASTEL_PALETTES, resolvePalette } from "@/lib/pastelTree";
@@ -137,7 +138,8 @@ export default function EditPage() {
 
       <aside className="panel">
         <h2>{me.hasTree ? "🎨 트리 다시 꾸미기" : `🎉 ${me.nickname}, 환영해요!`}</h2>
-        <p className="sub">{me.hasTree ? "바꾸고 싶은 곳을 고쳐보세요." : "① 트리 고르기 → ② 색·모양 바꾸기 → ③ 트리 밑과 방 꾸미기 → 저장!"}</p>
+        {!me.hasTree && <QuestSteps done={1} />}
+        <p className="sub">{me.hasTree ? "바꾸고 싶은 곳을 고쳐보세요." : "마음대로 꾸미고 맨 아래에서 저장하면 미션 완료!"}</p>
 
         <section>
           <label className="field">

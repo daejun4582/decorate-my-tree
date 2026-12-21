@@ -8,7 +8,8 @@ import ModelThumb from "@/components/ModelThumb";
 import { LETTER_ORNAMENTS } from "@/lib/ornaments";
 import { LETTER_SIZES } from "@/lib/types";
 import { pushRecent } from "@/lib/recent";
-import { malangBus } from "@/lib/malangBus";
+import { malangBus, useMalangShared } from "@/lib/malangBus";
+import { QuestSteps } from "@/components/MalangQuest";
 import ShareSheet from "@/components/ShareSheet";
 import { PAPERS, getPaper } from "@/lib/papers";
 import type { PublicLetter, TreeConfig } from "@/lib/types";
@@ -68,6 +69,7 @@ export default function TreePage() {
     });
   }, [data]);
   useEffect(() => () => malangBus.setTree(null), []);
+  const everShared = useMalangShared();
   const shareRef = useRef<() => Promise<void>>(async () => {});
 
   async function toggleFriend() {
@@ -126,6 +128,7 @@ export default function TreePage() {
   const { owner, isOwner, canRead, tree, letters } = data;
   const showCount = isOwner || !tree.hideCount;
   const dd = dDay(data.openDate);
+  const questing = isOwner && everShared === false; // 마지막 미션(링크 보내기)이 남았어요
 
   return (
     <main className="stage">
@@ -160,13 +163,15 @@ export default function TreePage() {
       </header>
 
       <footer className="bottombar">
-        <div className="hint">
-          {isOwner
-            ? canRead ? "🎅 메리 크리스마스! 편지를 눌러 읽어보세요" : `편지는 크리스마스(D-${dd})에 열어볼 수 있어요`
-            : "장식에 마우스를 올려보세요 · 드래그해서 돌려보기"}
-        </div>
+        {questing ? <QuestSteps done={2} /> : (
+          <div className="hint">
+            {isOwner
+              ? canRead ? "🎅 메리 크리스마스! 편지를 눌러 읽어보세요" : `편지는 크리스마스(D-${dd})에 열어볼 수 있어요`
+              : "장식에 마우스를 올려보세요 · 드래그해서 돌려보기"}
+          </div>
+        )}
         {isOwner ? (
-          <button className="btn" onClick={share}>🔗 내 트리 링크 보내기</button>
+          <button className={`btn ${questing ? "quest-pulse" : ""}`} onClick={share}>🔗 내 트리 링크 보내기</button>
         ) : (
           <button className="btn" onClick={() => setWriting(true)}>💌 편지 달기</button>
         )}
@@ -194,6 +199,7 @@ export default function TreePage() {
           onClose={closeShare}
           onShared={markShared}
           onToast={flash}
+          quest={questing}
         />
       )}
 

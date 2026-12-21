@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { QuestSteps } from "@/components/MalangQuest";
 import KakaoButton, { KAKAO_MSG } from "@/components/KakaoButton";
 
 /** 친구 링크로 들어왔으면(말랑 비서가 기억해 둔 ?ref=) 가입할 때 같이 보내요 → 누가 데려왔는지 기록 */
@@ -32,6 +33,7 @@ export default function AuthForm({ mode, kakao, notice }: { mode: "login" | "sig
   return (
     <main className="center">
       <form className="card" onSubmit={submit}>
+        {signup && <QuestSteps done={0} />}
         <h1>{signup ? "🎄 회원가입" : "🎅 로그인"}</h1>
         <p className="sub">{signup ? "가입하면 바로 트리를 꾸밀 수 있어요!" : "다시 만나서 반가워요"}</p>
         {error && <p className="error" role="alert">{error}</p>}

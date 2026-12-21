@@ -1,7 +1,7 @@
 // 내 말랑 친구 + 미션 진행도 (어디서나 따라다니는 말랑 비서가 써요)
 import { NextResponse } from "next/server";
-import { currentUsername, getUser } from "@/lib/auth";
-import { getMalang, hasKakao, malangCounts, updateMalang } from "@/lib/db";
+import { clearTicket, currentUsername, getUser, readTicket } from "@/lib/auth";
+import { getMalang, hasKakao, malangCounts, markFriend, updateMalang } from "@/lib/db";
 import { kakaoReady } from "@/lib/kakao";
 import { DEFAULT_ACC, MALANG_MISSIONS, isMalangAcc, isMalangFriend, malangUnlocked, type MalangAcc, type MalangFriend, type MalangMetrics } from "@/lib/malang";
 
@@ -30,6 +30,12 @@ export async function GET() {
   const name = await currentUsername();
   const user = name ? await getUser(name) : null;
   if (!user) return NextResponse.json({ user: null });
+  // 가입하기 전에 쓴 편지가 있으면 이제 내 기록으로 옮겨요
+  const wrote = await readTicket("guest_wrote");
+  if (wrote) {
+    if (await getUser(wrote.to)) await markFriend(user.username, wrote.to, "wrote");
+    await clearTicket("guest_wrote");
+  }
   const [s, linked] = await Promise.all([state(user.username, user.hasTree), kakaoReady() ? hasKakao(user.username) : true]);
   return NextResponse.json({ user: user.username, kakaoLinked: linked, ...s }); // 카카오를 연결 안 했으면 말랑이가 알려 줘요
 }

@@ -15,6 +15,8 @@ export type MalangEngine = {
   setArt(url: string, bottomV: number, keepMotion?: boolean): Promise<void>;
   /** 말랑이 너비(px). corner 모드에서 써요 */
   setSize(px: number): void;
+  /** corner 모드에서 말랑이 오른쪽에 비워 둘 폭(px) — 화면 가운데로 옮겼을 때 오른쪽으로도 늘어나게 */
+  setPad(px: number): void;
   /** 반가워서 출렁 (새 편지가 왔을 때 등) */
   bounce(amount?: number): void;
   /** 그림 판 기준 말랑이 머리 꼭대기 높이(아래에서 px) — 말풍선 자리 */
@@ -26,6 +28,7 @@ export type MalangOptions = {
   /** corner = 판의 오른쪽 아래에 서 있어요 / center = 판 가운데 크게 */
   anchor?: "corner" | "center";
   size?: number;
+  pad?: number;
   onGrab?: () => void;
   /** 한 번 잡은 동안 많이 늘였을 때 한 번 */
   onStretch?: () => void;
@@ -42,7 +45,7 @@ const FRAG = "precision mediump float;uniform sampler2D s;varying vec2 vt;void m
 export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}): MalangEngine {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const soft = opts.soft ?? 0.92, elastic = opts.elastic ?? 0.78, anchor = opts.anchor ?? "corner";
-  let sizePx = opts.size ?? 150;
+  let sizePx = opts.size ?? 150, padR = opts.pad ?? 0;
 
   const shadowCv = document.createElement("canvas"), cv = document.createElement("canvas");
   for (const c of [shadowCv, cv]) {
@@ -95,8 +98,8 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
       S = Math.min(W * 0.62, H * 0.74 * (TW / TH), 560); T = S * (TH / TW);
       floorY = H * 0.88; cx = W / 2;
     } else {
-      S = Math.min(sizePx, W * 0.9); T = S * (TH / TW);
-      floorY = H - 6; cx = W - S * 0.5 - 4;
+      S = Math.min(sizePx, (W - padR) * 0.9); T = S * (TH / TW);
+      floorY = H - 6; cx = W - padR - S * 0.5 - 4;
     }
     baseY = floorY - T * bottomV;
     gl?.viewport(0, 0, cv.width, cv.height);
@@ -144,7 +147,7 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
     if (!visible() || (e.pointerType === "mouse" && e.button !== 0)) return;
     // 버튼·설정창 같은 다른 화면 요소 위를 누른 건 무시해요
     const top = document.elementFromPoint(e.clientX, e.clientY);
-    if (top && top !== document.body && !host.contains(top) && top.closest("button, a, input, select, textarea, [role=dialog], .modal, .malang-panel")) return;
+    if (top && top !== document.body && !host.contains(top) && top.closest("button, a, input, select, textarea, [role=dialog], .modal-bg, .malang-panel")) return;
     const p = local(e), uv = material(p);
     if (!opaque(uv)) return;
     e.preventDefault(); e.stopPropagation();
@@ -287,6 +290,7 @@ export function createMalangEngine(host: HTMLElement, opts: MalangOptions = {}):
   return {
     setArt,
     setSize(px) { sizePx = px; layout(); },
+    setPad(px) { padR = px; layout(); },
     bounce(amount = 0.14) { impact = Math.max(impact, amount); },
     headHeight() { return H - (baseY + T * 0.04); },
     destroy() {
