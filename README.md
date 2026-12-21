@@ -118,7 +118,8 @@ http://localhost:3000 — `DATABASE_URL` 이 없으면 데이터가 `.data/` 폴
 
 | 파일 | 내용 |
 |---|---|
-| `app/page.tsx` | 첫 화면 (메리 트리스마스, 카운트다운) |
+| `app/page.tsx` | 첫 화면(랜딩). 그림은 `public/landing/` |
+| `app/tree/[username]/layout.tsx` | 트리 링크를 카톡에 보냈을 때 뜨는 제목 (그림은 `public/og.jpg`) |
 | `app/edit/page.tsx` | 트리 꾸미기 화면 |
 | `app/tree/[username]/page.tsx` | 트리 보기 + 편지 달기 / 읽기 |
 | `components/TreeScene.tsx` | three.js 장면: 방, 트리, 전구, 눈, 편지봉투, 클릭 처리 |

@@ -6,7 +6,16 @@ import MalangDock from "@/components/MalangDock";
 const jua = Jua({ weight: "400", subsets: ["latin"], variable: "--font-title", display: "swap" });
 const gowun = Gowun_Dodum({ weight: "400", subsets: ["latin"], variable: "--font-body", display: "swap" });
 
+// 카톡 등에 링크를 보냈을 때 뜨는 그림과 글 (트리 링크는 app/tree/[username]/layout.tsx)
+const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://tree-letters-theta.vercel.app";
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
+  openGraph: {
+    type: "website", locale: "ko_KR", siteName: "메리 트리스마스",
+    title: "메리 트리스마스", description: "내 트리를 꾸미고 링크를 보내면 친구들이 편지를 장식으로 달아 줘요",
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "편지가 달린 크리스마스 트리" }],
+  },
+  twitter: { card: "summary_large_image" },
   title: "메리 트리스마스 · 내 트리를 꾸며조!",
   description: "말랑산타와 함께하는 메리 트리스마스 — 나만의 3D 크리스마스 트리를 만들고, 친구들에게 편지를 받아보세요 🎄",
 };

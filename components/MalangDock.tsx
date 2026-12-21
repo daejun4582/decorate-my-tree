@@ -106,6 +106,13 @@ export default function MalangDock() {
   const [tour, setTour] = useState<number | null>(null);
   const [bgm, setBgm] = useState({ on: false, title: "" });
   const tourRef = useRef(tour); tourRef.current = tour;
+  const [atTop, setAtTop] = useState(true); // 첫 화면(랜딩) 맨 위에선 큰 버튼 위에 서 있다가, 내리면 구석으로 가요
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const onScroll = () => setAtTop(window.scrollY < 200);
+    onScroll(); window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [pathname]);
   const [scene, setScene] = useState<Scene | null>(null);
   const sceneRef = useRef<Scene | null>(null); // 곧 나올 장면도 들어 있어요 (그동안 다른 말풍선은 쉬어요)
   const [pos, setPos] = useState<Pos | null>(null);
@@ -393,6 +400,7 @@ export default function MalangDock() {
           const st0 = stRef.current, t = treeRef.current;
           if (bubbleRef.current?.guide || tourRef.current !== null || sceneRef.current || document.querySelector(".modal-bg")) return;
           if (!st0.user && t && !t.isOwner) show({ text: `안녕! 여기는 ${t.ownerNickname}님의 트리예요 🎄 편지를 써서 장식으로 달아 주세요!`, action: { label: "💌 편지 쓰기", run: () => treeRef.current?.onWrite?.() }, guide: true });
+          else if (!st0.user && location.pathname === "/") say("안녕! 저를 꾹 눌러 보세요!", 4); // 만들기 버튼은 화면에 크게 있어요
           else if (!st0.user && !/^\/(login|signup|welcome|forgot)/.test(location.pathname)) show({ text: "안녕! 저는 말랑산타예요. 꾹 눌러 보세요! 가입하면 저를 데려갈 수 있어요", action: { label: "🎄 가입하기", href: "/signup" } }, 9);
           else if (t && !t.isOwner) show({ text: `${t.ownerNickname}님의 트리에 왔어요! 🎄`, action: { label: "💌 편지 쓰기", run: () => treeRef.current?.onWrite?.() } }, 8);
           else if (guideOnce()) return;
@@ -489,7 +497,7 @@ export default function MalangDock() {
 
   if (onPlayground) return null;
   const sceneView = scene && <QuestScene scene={scene} friend={st.friend} acc={st.acc} />;
-  const dockClass = `malang-dock ${onTree ? "on-tree" : ""}`;
+  const dockClass = `malang-dock ${onTree ? "on-tree" : pathname === "/" && atTop ? "on-home" : ""}`;
   if (hidden)
     return (
       <>
