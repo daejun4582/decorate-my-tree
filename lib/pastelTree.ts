@@ -163,7 +163,8 @@ function trunkGeometry(height: number) {
   return new THREE.LatheGeometry(pts, 40);
 }
 
-const BULB_COLORS = ["#ffe08a", "#ffb3c7", "#bfe3ff", "#c9f2d6", "#e0c8ff"];
+const BULB_COLORS = ["#ffd38a", "#ffc470", "#ffe2ac"]; // 따뜻한 노란 전구
+const CANDY_COLORS = ["#ffb52e", "#ff3f7f", "#2fa4ff", "#2fd07a", "#a45cff"]; // 알록달록 전구
 let glowTex: THREE.Texture | null = null;
 /** 전구 빛 번짐 (동그란 그라데이션) */
 function glowTexture() {
@@ -236,14 +237,14 @@ export function puffyStar(color: string, chub = 0.58, round = 0.22) {
     const back = n.count - row + i;
     n.setXYZ(back, 0, 0, Math.sign(n.getZ(back - row)) || -1);
   }
-  return new THREE.Mesh(geo, clay(color, { side: THREE.DoubleSide, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3, sheen: 0, emissive: new THREE.Color("#ffc65a"), emissiveIntensity: 0.55 }));
+  return new THREE.Mesh(geo, clay(color, { side: THREE.DoubleSide, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3, sheen: 0, emissive: new THREE.Color("#ffbd52"), emissiveIntensity: 0.75 }));
 }
 
 /**
  * 파스텔 클레이 트리 만들기 (높이 약 4.6, 바닥 y=0)
  * 층 메시는 userData.surface = true (편지 장식이 붙는 곳)
  */
-export function buildPastelTree(paletteKey: string, showStar = true, lights = true, snowBase = true): THREE.Group {
+export function buildPastelTree(paletteKey: string, showStar = true, lights = true, snowBase = true, light: { glow: number; bulbs: "warm" | "candy" } = { glow: 1, bulbs: "warm" }): THREE.Group {
   const baubles = true; // 광택 방울은 늘 달아요
   const P = PASTEL_PALETTES[resolvePalette(paletteKey)];
   const root = new THREE.Group();
@@ -260,7 +261,8 @@ export function buildPastelTree(paletteKey: string, showStar = true, lights = tr
 
   LAYERS.forEach((L, i) => {
     // 층 재질: 광택(sheen·clearcoat)을 줄여야 그늘이 살아나요 + 가짜 그늘(vertexColors)
-    const mat = clay(P.layers[i], { sheen: 0.15, clearcoat: 0.15, clearcoatRoughness: 0.5, roughness: 0.55, vertexColors: true });
+    const mat = clay(P.layers[i], { sheen: 0.15, clearcoat: 0.15, clearcoatRoughness: 0.5, roughness: 0.55, vertexColors: true,
+      emissive: new THREE.Color(P.layers[i]), emissiveIntensity: 0.12 }); // 밤 조명에서도 고른 색이 탁해지지 않게 자기 색으로 살짝 빛나요
     const m = new THREE.Mesh(puffyLayer(L, i === LAYERS.length - 1), mat);
     m.position.y = L.y;
     m.castShadow = m.receiveShadow = true;
@@ -284,6 +286,7 @@ export function buildPastelTree(paletteKey: string, showStar = true, lights = tr
 
   // 반짝이 줄전구: 나선을 따라 가는 얇은 전선 + 빛나는 파스텔 전구 (TreeScene 이 userData.bulb 로 깜빡여요)
   if (lights) {
+    const candy = light.bulbs === "candy", colors = candy ? CANDY_COLORS : BULB_COLORS;
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i <= 260; i++) {
       const t = i / 260, a = t * Math.PI * 2 * 2.3;
@@ -296,16 +299,33 @@ export function buildPastelTree(paletteKey: string, showStar = true, lights = tr
     const bulbGeo = new THREE.SphereGeometry(0.055, 14, 10);
     const N = 46;
     for (let i = 0; i < N; i++) {
-      const c = BULB_COLORS[i % BULB_COLORS.length];
+      const c = colors[i % colors.length];
       const m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.4, roughness: 0.3 });
       const b = new THREE.Mesh(bulbGeo, m);
       b.position.copy(curve.getPointAt((i + 0.5) / N));
       b.userData.bulb = (i * 1.7) % (Math.PI * 2);
       b.userData.keepRound = true;
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.45 }));
-      glow.scale.setScalar(0.32);
+      glow.scale.setScalar(0.42);
       b.add(glow);
       g.add(b);
+    }
+    // 꼬마전구: 트리 곳곳에 박힌 작은 불빛 (점으로 한 번에 그려서 가벼워요)
+    let s = 11;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const at: number[] = [];
+    for (let i = 0; i < Math.round(110 * light.glow); i++) {
+      const p = surfaceAt(0.75 + Math.pow(rnd(), 1.25) * (PASTEL_TOP - 1.05) + lift, rnd() * Math.PI * 2, 0.045);
+      if (p) at.push(p.x, p.y, p.z);
+    }
+    const tint = at.map((_, i) => new THREE.Color(colors[Math.floor(i / 3) % colors.length]).toArray()[i % 3]);
+    for (const [size, opacity] of [[0.24, 0.5], [0.075, 1]]) { // 번진 빛 + 알맹이
+      const dots = new THREE.Points(
+        new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at, 3)).setAttribute("color", new THREE.Float32BufferAttribute(tint, 3)),
+        new THREE.PointsMaterial({ map: glowTexture(), color: candy ? "#ffffff" : size > 0.1 ? "#ffab45" : "#ffe9b8", vertexColors: candy, size, opacity, transparent: true, depthWrite: false, toneMapped: false, blending: candy ? THREE.NormalBlending : THREE.AdditiveBlending }), // 알록달록은 더하면 하얘져서 그냥 칠해요
+      );
+      dots.userData.twinkle = opacity;
+      g.add(dots);
     }
   }
 

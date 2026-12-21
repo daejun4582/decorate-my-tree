@@ -1,10 +1,10 @@
 "use client";
-// 내 트리 링크 보내기 — 카톡·인스타를 크게, 링크 복사·문자·다른 앱·QR 은 작게
-import { useEffect, useState } from "react";
+// 내 트리 링크 보내기 — 위에는 내 트리 사진, 카톡·인스타를 크게, 나머지(링크 복사·문자·QR·다른 앱)는 작게
+import { useEffect, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import { loadKakao, sendKakao } from "@/lib/kakaoShare";
 import { track } from "@/lib/track";
-import { makeStory, type StoryStyle } from "@/lib/treeShot";
+import { makeStory, treePhoto, type StoryStyle } from "@/lib/treeShot";
 
 type Props = {
   url: string;
@@ -19,11 +19,28 @@ type Props = {
   quest?: boolean;
 };
 
+/** 아이콘 (24×24 선 그림) */
+const Icon = ({ children, fill }: { children: ReactNode; fill?: boolean }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill={fill ? "currentColor" : "none"} stroke={fill ? "none" : "currentColor"} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
+);
+const ICONS = {
+  talk: <Icon fill><path d="M12 3.6C6.7 3.6 2.4 7 2.4 11.2c0 2.7 1.8 5.1 4.5 6.4l-.9 3.2c-.1.4.3.7.6.5l3.9-2.6c.5.1 1 .1 1.5.1 5.3 0 9.6-3.4 9.6-7.6S17.3 3.6 12 3.6Z" /></Icon>,
+  camera: <Icon><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M16.9 7.1h.01" /></Icon>,
+  sms: <Icon><rect x="3" y="5" width="18" height="14" rx="3.5" /><path d="m4 7.5 8 6 8-6" /></Icon>,
+  qr: <Icon><rect x="4" y="4" width="6" height="6" rx="1.5" /><rect x="14" y="4" width="6" height="6" rx="1.5" /><rect x="4" y="14" width="6" height="6" rx="1.5" /><path d="M14 14h2v2M20 14v2M14 20h2M20 20h-.01" /></Icon>,
+  more: <Icon><path d="M12 15V4m0 0L8 8m4-4 4 4M5 13v4.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V13" /></Icon>,
+  close: <Icon><path d="m6 6 12 12M18 6 6 18" /></Icon>,
+  back: <Icon><path d="m14.5 5-7 7 7 7" /></Icon>,
+  go: <Icon><path d="m9.5 5 7 7-7 7" /></Icon>,
+};
+
 export default function ShareSheet({ url, title, text, owner, onClose, onShared: tellShared, onToast, quest }: Props) {
   const [qr, setQr] = useState("");
   const [canNative, setCanNative] = useState(false);
   const [sent, setSent] = useState(false);
   const [insta, setInsta] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const [photo, setPhoto] = useState("");
   const onShared = () => { setSent(true); tellShared?.(); };
 
   useEffect(() => {
@@ -34,6 +51,13 @@ export default function ShareSheet({ url, title, text, owner, onClose, onShared:
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [url, onClose]);
+
+  // 내 트리 사진: 바로 한 장, 편지 장식이 다 달린 뒤에 한 장 더
+  useEffect(() => {
+    const take = () => { const p = treePhoto(); if (p) setPhoto(p); };
+    const ids = [30, 1600].map((ms) => setTimeout(take, ms));
+    return () => ids.forEach(clearTimeout);
+  }, []);
 
   const copy = async (msg = "🔗 링크를 복사했어요! 붙여넣기 해서 보내 주세요") => {
     try { await navigator.clipboard.writeText(`${text}\n${url}`); } catch { /* 복사가 막힌 브라우저 */ }
@@ -55,40 +79,49 @@ export default function ShareSheet({ url, title, text, owner, onClose, onShared:
   };
 
   return (
-    <div className="modal-bg" onClick={onClose}>
-      <div className="modal share-sheet" role="dialog" aria-label="내 트리 링크 보내기" onClick={(e) => e.stopPropagation()}>
-        {insta ? <InstaStory url={url} owner={owner} onBack={() => setInsta(false)} onShared={onShared} onToast={onToast} /> : (<>
-          <h2>💌 내 트리 링크 보내기</h2>
-          {quest ? (
-            <div className="share-guide" role="status">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img key={String(sent)} src="/malang/mochi_hat.webp" alt="" />
-              <span>{sent ? "보냈다! 아래 ‘다 보냈어요’를 누르면 선물을 줄게요 🎁" : "이제 링크만 보내면 끝! 아래에서 하나만 골라 친구에게 보내면 돼요"}</span>
+    <div className="modal-bg share-bg" onClick={onClose}>
+      <div className="modal share-sheet" role="dialog" aria-modal="true" aria-label="내 트리 링크 보내기" onClick={(e) => e.stopPropagation()}>
+        {insta ? <InstaStory url={url} owner={owner} onBack={() => setInsta(false)} onClose={onClose} onShared={onShared} onToast={onToast} /> : (<>
+          <div className="share-hero">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {photo && <img src={photo} alt="" />}
+            <h2><small>{owner.nickname}의 트리에</small>친구를<br />초대해요</h2>
+            <button type="button" className="share-x" aria-label="닫기" onClick={onClose}>{ICONS.close}</button>
+          </div>
+          <div className="share-body">
+            {quest ? (
+              <div className="share-guide" role="status">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img key={String(sent)} src="/malang/mochi_hat.webp" alt="" />
+                <span>{sent ? "보냈다! 아래 ‘다 보냈어요’를 누르면 선물을 줄게요 🎁" : "이제 링크만 보내면 끝! 아래에서 하나만 골라 친구에게 보내면 돼요"}</span>
+              </div>
+            ) : <p className="share-lead">링크로 들어온 친구가 편지를 장식으로 달아 줘요</p>}
+
+            <button type="button" className="share-app kakao" onClick={kakao}><i>{ICONS.talk}</i><span><b>카카오톡으로 보내기</b><small>친구나 단톡방에 바로 보내요</small></span>{ICONS.go}</button>
+            <button type="button" className="share-app insta" onClick={() => { track.act("insta"); setInsta(true); }}><i>{ICONS.camera}</i><span><b>인스타 스토리에 올리기</b><small>내 이름이 들어간 그림을 만들어 드려요</small></span>{ICONS.go}</button>
+
+            <div className="share-link">
+              <span>{url.replace(/^https?:\/\//, "").replace(/\?.*$/, "")}</span>
+              <button type="button" onClick={() => copy()}>링크 복사</button>
             </div>
-          ) : <p className="note">친구가 링크로 들어와서 편지를 달아 줘요. 링크를 처음 보내면 말랑 친구 3명도 놀러 와요!</p>}
-          <div className="share-main">
-            <button className="share-btn kakao" onClick={kakao}><span>💬</span>카카오톡</button>
-            <button className="share-btn insta" onClick={() => { track.act("insta"); setInsta(true); }}><span>📸</span>인스타 스토리</button>
-          </div>
-          <div className="share-grid">
-            <button className="share-btn" onClick={() => copy()}><span>🔗</span>링크 복사</button>
-            <button className="share-btn" onClick={sms}><span>✉️</span>문자</button>
-            {canNative && <button className="share-btn" onClick={native}><span>⋯</span>다른 앱</button>}
-          </div>
-          {qr && (
-            <details className="share-more">
-              <summary>QR 코드로 보여 주기</summary>
+
+            <div className="share-minis">
+              <button type="button" onClick={sms}><i>{ICONS.sms}</i>문자</button>
+              <button type="button" aria-expanded={showQr} onClick={() => setShowQr((v) => !v)}><i>{ICONS.qr}</i>QR 코드</button>
+              {canNative && <button type="button" onClick={native}><i>{ICONS.more}</i>다른 앱</button>}
+            </div>
+            {showQr && qr && (
               <div className="share-qr">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qr} alt="내 트리 QR 코드" width={130} height={130} />
+                <img src={qr} alt="내 트리 QR 코드" width={112} height={112} />
                 <div>
-                  <p className="note">친구 폰 카메라로 찍으면 바로 들어와요.</p>
-                  <a className="btn small ghost" href={qr} download="my-tree-qr.png" onClick={() => onShared()}>QR 저장하기</a>
+                  <p>친구 폰 카메라로 찍으면 바로 들어와요</p>
+                  <a href={qr} download="my-tree-qr.png" onClick={() => onShared()}>QR 저장하기</a>
                 </div>
               </div>
-            </details>
-          )}
-          <button className={`btn block ${sent ? "green" : "ghost"}`} onClick={onClose}>{sent ? "✓ 다 보냈어요" : "닫기"}</button>
+            )}
+            {sent && <button className="btn block green share-done" onClick={onClose}>✓ 다 보냈어요</button>}
+          </div>
         </>)}
       </div>
     </div>
@@ -99,7 +132,7 @@ export default function ShareSheet({ url, title, text, owner, onClose, onShared:
 const STYLES: { id: StoryStyle; name: string }[] = [{ id: "mood", name: "편지 그림" }, { id: "tree", name: "내 트리 사진" }];
 type Pic = { file: File; src: string } | "failed";
 
-function InstaStory({ url, owner, onBack, onShared, onToast }: Pick<Props, "url" | "owner" | "onToast"> & { onBack: () => void; onShared: () => void }) {
+function InstaStory({ url, owner, onBack, onClose, onShared, onToast }: Pick<Props, "url" | "owner" | "onToast"> & { onBack: () => void; onClose: () => void; onShared: () => void }) {
   const [style, setStyle] = useState<StoryStyle>("mood");
   const [pics, setPics] = useState<Partial<Record<StoryStyle, Pic>>>({});
   const [copied, setCopied] = useState(false);
@@ -126,29 +159,38 @@ function InstaStory({ url, owner, onBack, onShared, onToast }: Pick<Props, "url"
   const copyLink = () => navigator.clipboard?.writeText(url).then(() => setCopied(true)).catch(() => {});
   const send = async () => {
     void copyLink(); // 공유창이 뜨기 전에 먼저 (스토리에서 붙여넣기만 하면 되게)
-    if (!canShare) { onShared(); onToast?.("🔗 링크를 복사했어요! 그림을 저장해서 올려 주세요"); return; }
+    if (!canShare) { onShared(); onToast?.("그림을 저장하고 링크도 복사했어요!"); return; }
     try { await navigator.share({ files: [ready!.file] }); onShared(); } catch { /* 보내지 않고 닫았어요 */ }
   };
 
   return (<>
-    <button type="button" className="share-back" onClick={onBack}>← 뒤로</button>
-    <h2>📸 인스타 스토리</h2>
-    <div className="insta-tabs" role="group" aria-label="그림 고르기">
-      {STYLES.map((x) => <button key={x.id} type="button" className={style === x.id ? "on" : ""} aria-pressed={style === x.id} onClick={() => setStyle(x.id)}>{x.name}</button>)}
+    <div className="share-bar">
+      <button type="button" aria-label="뒤로" onClick={onBack}>{ICONS.back}</button>
+      <h2>인스타 스토리</h2>
+      <button type="button" aria-label="닫기" onClick={onClose}>{ICONS.close}</button>
     </div>
-    <div className="insta-row">
-      <div className="insta-pic">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {ready ? <img src={ready.src} alt={`${STYLES.find((x) => x.id === style)!.name} 미리보기`} /> : <span>{pic ? "그림을 만들지 못했어요" : "그림 만드는 중..."}</span>}
+    <div className="share-body">
+      <div className="insta-pics" role="group" aria-label="올릴 그림 고르기">
+        {STYLES.map((x) => {
+          const p = pics[x.id];
+          return (
+            <button key={x.id} type="button" aria-pressed={style === x.id} onClick={() => setStyle(x.id)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <span className="insta-pic">{p && p !== "failed" ? <img src={p.src} alt="" /> : p ? "만들지 못했어요" : "그리는 중..."}</span>
+              {x.name}
+            </button>
+          );
+        })}
       </div>
-      <ol>
-        <li>{canShare ? <>아래 버튼을 누르고 <b>인스타그램 → 스토리</b>를 골라요</> : <>그림을 <b>꾹 눌러 저장</b>하고 스토리에 올려요</>}</li>
-        <li>스토리 화면 위쪽 <b>스티커 → 링크</b>를 눌러요</li>
-        <li>URL 칸에 <b>붙여넣기</b> 하면 끝! 링크는 자동으로 복사돼요</li>
+      <ol className="insta-steps">
+        <li>{canShare ? <>아래 버튼을 누르고 <b>인스타그램 → 스토리</b> 고르기</> : <><b>그림 저장하기</b>를 누르고 스토리에 올리기</>}</li>
+        <li>스토리 위쪽 <b>스티커 → 링크</b> 누르기</li>
+        <li>URL 칸에 <b>붙여넣기</b> <small>링크는 자동으로 복사돼요</small></li>
       </ol>
+      {canShare || !ready
+        ? <button className="btn block insta-go" onClick={send} disabled={!ready}>{pic ? "인스타로 보내기" : "그림 그리는 중..."}</button>
+        : <a className="btn block insta-go" href={ready.src} download={ready.file.name} onClick={send}>그림 저장하기</a>}
+      {copied && <p className="share-lead" role="status">✓ 링크를 복사했어요. DM 에는 붙여넣기만 하면 돼요</p>}
     </div>
-    <button className="btn block insta-go" onClick={send} disabled={!pic}>{!pic ? "그림 만드는 중..." : canShare ? "📸 인스타로 보내기" : "🔗 링크 복사하기"}</button>
-    {!canShare && ready && <a className="btn block ghost" href={ready.src} download={ready.file.name}>그림 저장하기</a>}
-    {copied && <p className="note" role="status">✓ 내 트리 링크를 복사했어요. DM 으로 보낼 땐 붙여넣기만 하면 돼요</p>}
   </>);
 }

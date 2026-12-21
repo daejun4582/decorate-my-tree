@@ -288,6 +288,12 @@ export default function EditPage() {
             </div>
           )}
           <div className="row"><label><input className="switch" type="checkbox" checked={tree.lights} onChange={(e) => update({ lights: e.target.checked })} /> 반짝이 전구</label></div>
+          {tree.lights && (
+            <div className="light-opts">
+              <Seg label="불빛 세기" value={tree.glow} options={[[0.5, "은은하게"], [1, "보통"], [1.6, "반짝반짝"]]} onPick={(glow) => update({ glow })} />
+              {isPastel && <Seg label="전구 색" value={tree.bulbs} options={[["warm", "노란빛"], ["candy", "알록달록"]]} onPick={(bulbs) => update({ bulbs })} />}
+            </div>
+          )}
           {isPastel && (
             <div className="row"><label><input className="switch" type="checkbox" checked={tree.pastelBase} onChange={(e) => update({ pastelBase: e.target.checked })} /> 눈 구름 받침 <span className="note" style={{ margin: 0 }}>(끄면 나무 밑동이 보여요)</span></label></div>
           )}
@@ -374,5 +380,17 @@ export default function EditPage() {
         </div>
       </aside>
     </main>
+  );
+}
+
+/** 나란히 있는 버튼 중 하나 고르기 */
+function Seg<T extends string | number>({ label, value, options, onPick }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
+  return (
+    <div className="seg-row">
+      <span>{label}</span>
+      <div className="seg" role="group" aria-label={label}>
+        {options.map(([v, name]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => onPick(v)}>{name}</button>)}
+      </div>
+    </div>
   );
 }

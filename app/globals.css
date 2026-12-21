@@ -542,32 +542,70 @@ a.mp-chip { text-decoration: none; }
 
 
 /* 공유창 */
-.share-sheet { display: grid; gap: 12px; max-width: 420px; }
-.share-sheet h2 { margin: 0; font-family: var(--font-title); }
-.share-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.share-btn { display: grid; justify-items: center; gap: 4px; padding: 12px 6px; border-radius: 16px; border: 0; background: #f1ecf4; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
-.share-btn span { font-size: 24px; }
-.share-main { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.share-main .share-btn { padding: 18px 6px; font-family: var(--font-title); font-size: 17px; }
-.share-main .share-btn span { font-size: 30px; }
-.share-grid { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); }
-.share-btn.insta, .btn.insta-go { background: linear-gradient(120deg, #7a3fc4, #c62a72 60%, #c9481c); color: #fff; }
-.btn.insta-go { box-shadow: none; } .btn.insta-go:disabled { opacity: .6; }
-.share-more summary { padding: 10px 4px; font-size: 14px; color: #6f6475; cursor: pointer; }
-.share-back { justify-self: start; min-height: 40px; padding: 0 8px 0 0; border: 0; background: none; color: #6f6475; font-size: 15px; cursor: pointer; }
-.insta-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: #efe8f2; }
-.insta-tabs button { min-height: 40px; border: 0; border-radius: 999px; background: none; color: #6f6475; font-size: 15px; cursor: pointer; }
-.insta-tabs button.on { background: #fff; color: #3a2f52; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
-.insta-row { display: flex; gap: 14px; align-items: center; }
-.insta-pic { flex: none; width: 126px; aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; background: #ece5f1; display: grid; place-items: center; text-align: center; font-size: 13px; color: #6f6475; }
-.insta-pic img { width: 100%; height: 100%; object-fit: cover; }
-.insta-row ol { margin: 0; padding-left: 20px; display: grid; gap: 10px; font-size: 15px; line-height: 1.45; word-break: keep-all; }
-.share-btn.kakao { background: #fee500; color: #191600; }
-.share-btn:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
-.share-qr { display: flex; gap: 12px; align-items: center; background: #f6f2f9; border-radius: 16px; padding: 10px; }
+.share-bg { background: rgba(14,10,40,.55); }
+.share-sheet { max-width: 400px; padding: 0; border-radius: 28px; background: #fffdf9; animation: share-up .32s cubic-bezier(.2,.9,.3,1); box-shadow: 0 24px 70px rgba(10,6,40,.45); }
+@keyframes share-up { from { transform: translateY(36px); opacity: 0; } }
+.share-hero { position: relative; height: 200px; overflow: hidden; background: linear-gradient(#17194a, #6d5fb0); }
+.share-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(18,17,62,.72), rgba(18,17,62,.25) 48%, transparent 66%); }
+.share-hero img { width: 100%; height: 100%; object-fit: cover; display: block; animation: fade .3s; }
+.share-sheet .share-hero h2 { position: absolute; z-index: 1; left: 24px; bottom: 24px; margin: 0; text-align: left; color: #fff; font-size: 31px; line-height: 1.2; text-shadow: 0 2px 12px rgba(10,8,50,.5); }
+.share-hero small { display: block; max-width: 170px; margin-bottom: 6px; font: 400 14.5px/1.4 var(--font-body); color: #ffe7b0; }
+.share-x { position: absolute; z-index: 1; top: 12px; right: 12px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(20,16,60,.45); color: #fff; cursor: pointer; }
+.share-sheet svg { width: 22px; height: 22px; display: block; flex: none; }
+.share-body { display: grid; gap: 10px; padding: 18px 20px max(20px, env(safe-area-inset-bottom)); }
+.share-lead { margin: 0 0 4px; text-align: center; font-size: 14.5px; line-height: 1.5; color: #6b5f78; word-break: keep-all; }
+.share-app { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 10px 16px 10px 12px; border: 0; border-radius: 20px; font: inherit; text-align: left; cursor: pointer; transition: transform .12s; }
+.share-app:active, .share-minis button:active { transform: scale(.97); }
+.share-app i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; flex: none; }
+.share-app i svg { width: 27px; height: 27px; }
+.share-app span { flex: 1; min-width: 0; }
+.share-app b { display: block; font: 400 17.5px/1.3 var(--font-title); }
+.share-app small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; word-break: keep-all; }
+.share-app > svg { width: 17px; height: 17px; opacity: .55; }
+.share-app.kakao { background: #fee500; color: #191600; }
+.share-app.kakao i { background: #191600; color: #fee500; }
+.share-app.insta { background: linear-gradient(110deg, #6a3fc0, #b92b7c 62%, #c4452a); color: #fff; }
+.share-app.insta i { background: rgba(255,255,255,.2); }
+.share-link { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 5px 5px 5px 16px; border-radius: 16px; background: #f4eff8; }
+.share-link span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #6b5f78; }
+.share-link button { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #3a2f52; color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+.share-minis { display: flex; justify-content: center; gap: 26px; margin-top: 4px; }
+.share-minis button { display: grid; justify-items: center; gap: 6px; min-width: 58px; padding: 0; border: 0; background: none; color: #5d5169; font: inherit; font-size: 13px; cursor: pointer; }
+.share-minis i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #f4eff8; color: #3a2f52; }
+.share-minis [aria-expanded="true"] i { background: #3a2f52; color: #fff; }
+.share-qr { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 18px; background: #f4eff8; animation: fade .2s; }
 .share-qr img { border-radius: 10px; background: #fff; flex: none; }
-.share-qr .note { margin: 4px 0 8px; }
-.share-url { font-size: 12px; opacity: .7; word-break: break-all; }
+.share-qr p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; word-break: keep-all; }
+.share-qr a { display: inline-block; padding: 8px 0; color: #5a3fa8; font-size: 14px; }
+.share-done { position: sticky; bottom: 14px; z-index: 1; }
+.share-bar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; padding: 10px 10px 0; }
+.share-bar h2 { margin: 0; font-size: 20px; }
+.share-bar button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: #3a2f52; cursor: pointer; }
+.insta-pics { display: grid; grid-template-columns: repeat(2, minmax(0, 138px)); justify-content: center; gap: 16px; }
+.insta-pics button { display: grid; gap: 8px; justify-items: center; padding: 0; border: 0; background: none; color: #6b5f78; font: inherit; font-size: 14px; cursor: pointer; }
+.insta-pic { width: 100%; aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden; background: #ece5f1; display: grid; place-items: center; font-size: 13px; opacity: .6; transition: opacity .15s, box-shadow .15s; }
+.insta-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.insta-pics [aria-pressed="true"] { color: #3a2f52; font-weight: 700; }
+.insta-pics [aria-pressed="true"] .insta-pic { opacity: 1; box-shadow: 0 0 0 3px #fffdf9, 0 0 0 6px #b92b7c; }
+.insta-steps { list-style: none; counter-reset: s; margin: 6px 0; padding: 14px 16px; border-radius: 18px; background: #f4eff8; display: grid; gap: 9px; font-size: 14.5px; line-height: 1.45; word-break: keep-all; }
+.insta-steps li { counter-increment: s; position: relative; padding-left: 32px; }
+.insta-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 21px; height: 21px; border-radius: 50%; background: #3a2f52; color: #fff; font-size: 12px; line-height: 21px; text-align: center; }
+.insta-steps small { display: block; font-size: 13px; color: #6b5f78; }
+.btn.insta-go { background: linear-gradient(110deg, #6a3fc0, #b92b7c 62%, #c4452a); color: #fff; box-shadow: none; }
+.share-sheet button:focus-visible, .share-sheet a:focus-visible { outline: 3px solid #5a3fa8; outline-offset: 2px; }
+@media (max-width: 600px) { /* 휴대폰: 아래에서 올라오는 창 */
+  .share-bg { place-items: end center; padding: 0; }
+  .share-sheet { max-width: none; border-radius: 28px 28px 0 0; animation-name: share-rise; }
+  @keyframes share-rise { from { transform: translateY(100%); } }
+}
+@media (prefers-reduced-motion: reduce) { .share-sheet { animation: none; } }
+/* 꾸미기: 불빛 고르기 */
+.light-opts { display: grid; gap: 8px; margin: 2px 0 12px; }
+.seg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.seg-row > span { flex: none; color: #6b5f78; }
+.seg { display: flex; padding: 3px; border-radius: 999px; background: #f1ebe0; }
+.seg button { min-height: 38px; padding: 0 13px; border: 0; border-radius: 999px; background: none; color: #6b5f78; font: inherit; font-size: 14px; cursor: pointer; }
+.seg [aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.16); }
 .share-sheet .btn.ghost { background: #efe8f2; color: #3a2f52; box-shadow: none; }
 
 

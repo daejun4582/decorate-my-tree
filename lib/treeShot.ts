@@ -1,9 +1,11 @@
 "use client";
 // 📸 인스타 스토리 그림(1080×1920) 만들기 — mood: 준비된 그림(public/share/story.jpg)에 이름 넣기 / tree: 지금 보이는 3D 트리 사진
 // TreeScene 이 사진 찍는 함수를 맡겨 두면(setTreeCamera), 공유창이 가져다 써요
-type Snap = (w: number, h: number) => HTMLCanvasElement;
+type Snap = (w: number, h: number, wide?: boolean) => HTMLCanvasElement;
 let snap: Snap | null = null;
 export const setTreeCamera = (f: Snap | null) => { snap = f; };
+/** 공유창 위에 보여 줄 가로 사진 (트리가 오른쪽에 와요). 아직 트리가 없으면 "" */
+export const treePhoto = () => { try { return snap?.(840, 440, true).toDataURL("image/jpeg", 0.88) ?? ""; } catch { return ""; } };
 
 export type StoryStyle = "mood" | "tree";
 type Who = { nickname: string; username: string; host: string };

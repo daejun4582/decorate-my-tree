@@ -11,6 +11,7 @@ import {
 import { buildPastelTree } from "@/lib/pastelTree";
 import { getTheme } from "@/lib/themes";
 import { buildBackdrop, glowSprite, softDot, treeStarGlow } from "@/lib/backdrop";
+import { LIGHTLESS, createBloom } from "@/lib/bloom";
 import { setTreeCamera } from "@/lib/treeShot";
 import { letterSize, type Decoration, type PublicLetter, type TreeConfig } from "@/lib/types";
 
@@ -84,6 +85,8 @@ export default function TreeScene(props: Props) {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
     camera.position.set(0, 3.0, 7.6);
+    camera.layers.enable(LIGHTLESS);
+    const bloom = createBloom(renderer);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 1.9, 0);
@@ -111,9 +114,19 @@ export default function TreeScene(props: Props) {
     const warm = new THREE.PointLight("#ff9a4d", 8, 12);
     warm.position.set(3, 1.5, 2);
     scene.add(warm);
+    // 트리에 달린 전구들이 비추는 따뜻한 빛 (앞쪽 양옆과 위)
+    const lamps = ([[-2.3, 1.7, 2.7, 1], [2.3, 1.5, 2.7, 0.9], [0, 4.3, 1.9, 0.6]] as const).map(([x, y, z, k]) => {
+      const l = new THREE.PointLight("#ffc98f", 0, 9, 1.7);
+      l.position.set(x, y, z);
+      l.userData.k = k;
+      scene.add(l);
+      return l;
+    });
 
     let content = new THREE.Group();
     scene.add(content);
+    let bulbGlow = 1; // 불빛 세기 (꾸미기에서 골라요)
+    let twinkles: THREE.PointsMaterial[] = []; // 꼬마전구
     let bulbs: { m: THREE.MeshStandardMaterial; phase: number }[] = [];
     let letterObjs: THREE.Object3D[] = []; // 편지 장식들
     let popObjs: THREE.Object3D[] = []; // "뿅" 하고 나타나는 중인 것들
@@ -158,6 +171,7 @@ export default function TreeScene(props: Props) {
       scene.remove(content);
       content = new THREE.Group();
       bulbs = [];
+      twinkles = [];
       letterObjs = [];
       popObjs = [];
       hovered = null;
@@ -169,22 +183,22 @@ export default function TreeScene(props: Props) {
       scene.background = backdrop.background;
       scene.fog = backdrop.fog;
       backdropUpdate = backdrop.update;
-      hemi.color.set(theme.hemiSky);
-      hemi.groundColor.set(theme.hemiGround);
-      hemi.intensity = theme.hemi;
-      // 파스텔 트리는 시제품처럼 하얀 스튜디오 빛 (색이 바래지 않게)
-      sun.intensity = isPastel ? 1.3 : theme.moon;
-      sun.color.set(isPastel ? "#fff8f0" : theme.kind === "outdoor" ? "#dfe4ff" : "#fff6ea");
-      if (isPastel) {
-        // 그늘을 채우는 빛은 약하게 + 중립 회색 (라벤더면 분홍·보라·하늘색 그늘이 안 보여요)
-        hemi.color.set("#ffffff");
-        hemi.groundColor.set("#b9b6bd");
-        hemi.intensity = 0.45;
-      }
-      // 파스텔은 전체 빛을 줄여서 밝은 색도 하얗게 뭉개지지 않고 그늘이 보이게 (빛:그늘 약 3~4:1)
-      scene.environmentIntensity = isPastel ? 0.35 : 0.55;
+      // 둘레는 밤처럼 낮추고, 트리 불빛이 따뜻하게 비춰요 (하얀 빛을 조금 남겨야 고른 색이 살아나요)
+      lamps.forEach((l) => (l.intensity = tree.lights ? 2.9 * tree.glow * l.userData.k : 0));
+      lamps.forEach((l) => l.color.set(tree.bulbs === "candy" ? "#ffd9c4" : "#ffc98f"));
+      bloom.setStrength(tree.lights ? tree.glow : 0.7);
+      bulbGlow = tree.glow * (tree.bulbs === "candy" ? 0.6 : 1); // 색 전구는 너무 밝으면 하얗게 보여요
+      sun.intensity = tree.lights ? 0.85 : 1.2;
+      sun.color.set("#fff4ec");
+      // 그늘을 채우는 빛은 약하게: 밤하늘 쪽만 살짝 푸르게 (진한 보라면 분홍·보라·하늘색 그늘이 안 보여요)
+      const outdoor = theme.kind === "outdoor";
+      hemi.color.set(outdoor ? "#c9d3ff" : "#fff1e2");
+      hemi.groundColor.set(outdoor ? "#77739e" : "#b09a94");
+      hemi.intensity = isPastel ? 0.42 : 0.6; // KayKit 트리는 초록이 진해서 조금 더 밝게
+      scene.environmentIntensity = isPastel ? 0.2 : 0.3;
+      scene.backgroundIntensity = 0.8; // 하늘을 조금 더 깊은 밤으로
       renderer.toneMappingExposure = 1.0;
-      fireLevel = isPastel ? theme.fire * 0.3 : theme.fire;
+      fireLevel = theme.fire * 0.3;
       selBox = null;
       decoObjs = new Map();
 
@@ -192,7 +206,7 @@ export default function TreeScene(props: Props) {
 
       // ── 트리 ──
       const treeObj = isPastel
-        ? buildPastelTree(tree.pastelPalette, tree.showStar, tree.lights, tree.pastelBase)
+        ? buildPastelTree(tree.pastelPalette, tree.showStar, tree.lights, tree.pastelBase, tree)
         : (treeFile && isLoaded(treeFile) && cloneModel(treeFile, tree.treeColor, { scale: 1 })) ||
           (treeFile && !wasTried(treeFile) ? null : buildBasicTree(tree)); // KayKit 불러오는 중이면 잠깐 비워둠
       const surfaces: THREE.Object3D[] = [];
@@ -210,6 +224,7 @@ export default function TreeScene(props: Props) {
         treeObj.traverse((o) => {
           // 파스텔 트리 줄전구도 깜빡이게
           if (typeof o.userData.bulb === "number") bulbs.push({ m: (o as THREE.Mesh).material as THREE.MeshStandardMaterial, phase: o.userData.bulb });
+          if (o.userData.twinkle) twinkles.push((o as THREE.Points).material as THREE.PointsMaterial);
           if (!(o as THREE.Mesh).isMesh) return;
           // 파스텔 트리는 층·기둥만 표면 (가랜드·별 제외), 나머지 트리는 전체
           if (!isPastel) o.userData.surface = true;
@@ -347,6 +362,8 @@ export default function TreeScene(props: Props) {
       }
 
       renderer.domElement.style.cursor = mode === "edit" ? "crosshair" : "grab";
+      // 점과 빛 그림은 번짐 계산에서 빼요 (lib/bloom.ts)
+      content.traverse((o) => { if ((o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite) o.layers.set(LIGHTLESS); });
       scene.add(content);
     };
     api.current = { rebuild };
@@ -479,11 +496,17 @@ export default function TreeScene(props: Props) {
     const ro = new ResizeObserver(resize);
     ro.observe(host);
     resize();
-    if (host.clientWidth < 600) camera.position.set(0, 3.4, 10.5); // 폰에서는 조금 멀리
+    if (camera.aspect < 0.75) { // 세로로 긴 폰 화면: 넓게, 조금 멀리서 (트리가 화면을 꽉 채우면 답답해요)
+      camera.fov = 46;
+      controls.maxDistance = 16;
+      camera.position.set(0, 3.7, 12.2 * Math.max(1, propsRef.current.tree.treeWidth, propsRef.current.tree.treeHeight));
+      camera.updateProjectionMatrix();
+    } else if (host.clientWidth < 600) camera.position.set(0, 3.4, 10.5);
 
     renderer.setAnimationLoop(() => {
       const t = clock.getElapsedTime();
-      for (const b of bulbs) b.m.emissiveIntensity = 0.6 + Math.max(0, Math.sin(t * 3 + b.phase)) * 2;
+      for (const b of bulbs) b.m.emissiveIntensity = (1.5 + Math.max(0, Math.sin(t * 2 + b.phase)) * 1.6) * bulbGlow;
+      twinkles.forEach((m, i) => (m.opacity = (i % 2 ? 0.92 : 0.45) + 0.08 * Math.sin(t * 1.8 + i)));
       // 뿅! (살짝 튕기며 커지기)
       popObjs = popObjs.filter((o) => {
         const k = Math.min(1, (t - o.userData.popStart) / 0.45);
@@ -533,23 +556,29 @@ export default function TreeScene(props: Props) {
       warm.intensity = fireLevel ? fireLevel + Math.sin(t * 7) * 0.6 + Math.sin(t * 13) * 0.4 : 0; // 벽난로처럼 일렁임
       controls.update();
       renderer.render(scene, camera);
+      bloom.render(scene, camera);
+      bloom.watch(performance.now());
     });
 
     // 📸 인스타 스토리용 사진: 정면에서 세로로 한 장 찍고 화면은 원래대로
-    const snap = (w: number, h: number) => {
+    const snap = (w: number, h: number, wide = false) => {
       const cam = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
       const k = Math.max(1, propsRef.current.tree.treeHeight); // 키 큰 트리는 더 멀리서 (별이 제목에 안 가리게)
       cam.position.set(0, 2.3 * k + 1.45, 12 * k);
       cam.lookAt(0, 2.3 * k, 0);
+      if (wide) { cam.position.set(0, 2.1 * k + 0.7, 8.6 * k); cam.lookAt(0, 2.12 * k, 0); cam.setViewOffset(w, h, -w * 0.24, 0, w, h); }
+      cam.layers.enable(LIGHTLESS);
       const ratio = renderer.getPixelRatio(), out = document.createElement("canvas");
       out.width = w; out.height = h;
       renderer.setPixelRatio(1);
       renderer.setSize(w, h, false);
       renderer.render(scene, cam);
+      bloom.render(scene, cam);
       out.getContext("2d")!.drawImage(renderer.domElement, 0, 0); // 그린 직후에 바로 옮겨야 해요
       renderer.setPixelRatio(ratio);
       resize();
       renderer.render(scene, camera);
+      bloom.render(scene, camera);
       return out;
     };
     if (propsRef.current.mode === "view") setTreeCamera(snap);
@@ -559,6 +588,7 @@ export default function TreeScene(props: Props) {
       renderer.setAnimationLoop(null);
       ro.disconnect();
       controls.dispose();
+      bloom.dispose();
       envMap.dispose();
       pmrem.dispose();
       renderer.dispose();

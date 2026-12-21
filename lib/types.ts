@@ -25,6 +25,8 @@ export type TreeConfig = {
   starColor: string;
   showStar: boolean;
   lights: boolean; // 반짝이 전구
+  glow: number; // 불빛 세기 (0.5 은은하게 / 1 보통 / 1.6 반짝반짝)
+  bulbs: "warm" | "candy"; // 전구 색: 노란빛 / 알록달록
   snow: boolean; // 눈 내리기
   bgColor: string; // 벽지 색
   roomTheme: string; // 방 테마 id (lib/themes.ts)
@@ -57,6 +59,8 @@ export const DEFAULT_TREE: TreeConfig = {
   starColor: "#ffd34d",
   showStar: true, // 빈 트리엔 별이 없어서 켜둬요 (다른 KayKit 트리는 별이 붙어 있음)
   lights: true,
+  glow: 1,
+  bulbs: "warm",
   snow: true,
   bgColor: "#5b4066",
   roomTheme: "snowglobe",
@@ -85,6 +89,8 @@ export function sanitizeTree(input: unknown): TreeConfig {
     starColor: color(t.starColor, d.starColor),
     showStar: t.showStar !== false,
     lights: t.lights !== false,
+    glow: clamp(t.glow, 0.5, 1.6, d.glow),
+    bulbs: t.bulbs === "candy" ? "candy" : "warm",
     snow: t.snow !== false,
     // 예전 기본 벽지(밤색)였던 트리는 새 기본 테마로 바꿔줘요
     bgColor: color(t.bgColor, d.bgColor),
