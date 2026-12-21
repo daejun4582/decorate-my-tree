@@ -62,6 +62,115 @@ export function glowSprite(color = "#fff4d6", opacity = 0.6, additive = true) {
   return sp;
 }
 
+/**
+ * 통통한 초승달 그림: 무늬 없이 매끈하게, 가운데가 도톰하게 부푼 클레이 느낌
+ * 큰 원에서 작은 원을 파낸 모양의 "가장자리까지 거리"로 높이를 만들고, 왼쪽 위 빛으로 명암을 넣어요
+ */
+let moonTex: THREE.Texture | null = null;
+function moonTexture() {
+  if (moonTex) return moonTex;
+  const S = 384;
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const g = c.getContext("2d")!;
+  const img = g.createImageData(S, S);
+  const R = 0.94, r = 0.74, ox = 0.44, oy = -0.24; // 큰 원, 파낼 원과 그 자리
+  const fat = (R + Math.hypot(ox, oy) - r) / 2; // 가장 두꺼운 곳의 절반
+  const dist = (x: number, y: number) => {
+    const a = R - Math.hypot(x, y), b = Math.hypot(x - ox, y - oy) - r;
+    const h = Math.max(0.16 - Math.abs(a - b), 0) / 0.16;
+    return Math.min(a, b) - h * h * 0.04; // 부드러운 min → 뾰족한 끝이 둥글어져요
+  };
+  const height = (x: number, y: number) => {
+    const t = THREE.MathUtils.clamp(dist(x, y) / fat, 0, 1);
+    return fat * Math.sqrt(t * (2 - t));
+  };
+  const shade = new THREE.Color("#f0ad86"), base = new THREE.Color("#ffdf94"), light = new THREE.Color("#fffbe8");
+  const L = new THREE.Vector3(-0.5, -0.6, 0.75).normalize(), n = new THREE.Vector3(), col = new THREE.Color();
+  const e = 0.012;
+  for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+    const x = ((px + 0.5) / S) * 2 - 1, y = ((py + 0.5) / S) * 2 - 1;
+    const alpha = THREE.MathUtils.clamp(dist(x, y) * (S / 2) * 0.7 + 0.5, 0, 1);
+    if (!alpha) continue;
+    n.set(height(x - e, y) - height(x + e, y), height(x, y - e) - height(x, y + e), 2 * e).normalize();
+    const lit = n.dot(L) * 0.5 + 0.5; // 0 그늘 ~ 1 밝음 (부드럽게)
+    if (lit < 0.62) col.lerpColors(shade, base, THREE.MathUtils.smoothstep(lit, 0.12, 0.62));
+    else col.lerpColors(base, light, THREE.MathUtils.smoothstep(lit, 0.62, 1));
+    const hex = col.getHex(THREE.SRGBColorSpace);
+    img.data.set([(hex >> 16) & 255, (hex >> 8) & 255, hex & 255, Math.round(alpha * 255)], (py * S + px) * 4);
+  }
+  g.putImageData(img, 0, 0);
+  moonTex = new THREE.CanvasTexture(c);
+  moonTex.colorSpace = THREE.SRGBColorSpace;
+  moonTex.anisotropy = 4;
+  return moonTex;
+}
+
+/** 네 갈래로 반짝이는 별빛 (✦) */
+let sparkTex: THREE.Texture | null = null;
+function sparkleTexture() {
+  if (sparkTex) return sparkTex;
+  const S = 128, m = S / 2;
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const g = c.getContext("2d")!;
+  const soft = g.createRadialGradient(m, m, 0, m, m, m * 0.6);
+  soft.addColorStop(0, "rgba(255,255,255,0.55)");
+  soft.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = soft;
+  g.fillRect(0, 0, S, S);
+  const ray = g.createRadialGradient(m, m, 0, m, m, m);
+  ray.addColorStop(0, "rgba(255,255,255,1)");
+  ray.addColorStop(0.35, "rgba(255,255,255,0.95)");
+  ray.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = ray;
+  g.beginPath();
+  g.moveTo(m, 0);
+  for (const [x, y] of [[S, m], [m, S], [0, m], [m, 0]]) g.quadraticCurveTo(m + (x - m) * 0.08, m + (y - m) * 0.08, x, y);
+  g.fill();
+  sparkTex = new THREE.CanvasTexture(c);
+  return sparkTex;
+}
+
+/** 트리 꼭대기 별 뒤의 빛 + 옆에서 반짝이는 작은 별빛. update(t) 로 천천히 숨 쉬듯 빛나요 */
+export function treeStarGlow() {
+  const group = new THREE.Group();
+  const add = (map: THREE.Texture, color: string, size: number, x: number, y: number, z: number) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    s.position.set(x, y, z);
+    s.scale.setScalar(size);
+    group.add(s);
+    return s;
+  };
+  const halo = add(haloTexture(), "#ffd27a", 3, 0, 0, -0.25);
+  const sparks = [add(sparkleTexture(), "#fff6d6", 0.42, 0.44, 0.36, 0.15), add(sparkleTexture(), "#fff6d6", 0.28, -0.5, 0.16, 0.15), add(sparkleTexture(), "#fff6d6", 0.22, 0.4, -0.26, 0.15)];
+  const update = (t: number) => {
+    halo.material.opacity = 0.78 + 0.16 * Math.sin(t * 1.6);
+    sparks.forEach((s, i) => (s.material.opacity = Math.pow(Math.max(0, Math.sin(t * 1.3 + i * 2.1)), 2)));
+  };
+  update(0.6);
+  return { group, update };
+}
+
+/** 달무리: 끝이 보이지 않게 아주 천천히 사라지는 빛 */
+let haloTex: THREE.Texture | null = null;
+function haloTexture() {
+  if (haloTex) return haloTex;
+  const S = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const g = c.getContext("2d")!;
+  const grd = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    grd.addColorStop(t, `rgba(255,255,255,${(Math.pow(1 - t, 2.6)).toFixed(4)})`);
+  }
+  g.fillStyle = grd;
+  g.fillRect(0, 0, S, S);
+  haloTex = new THREE.CanvasTexture(c);
+  return haloTex;
+}
+
 /** 내리는 눈 (box 안에서 떨어지고 다시 위로) */
 function snowfall(count: number, box: { x: number; y: number; z: number; cx?: number; cy?: number; cz?: number }, size: number, rnd: () => number) {
   const arr = new Float32Array(count * 3);
@@ -208,13 +317,17 @@ function outdoor(theme: RoomTheme): Backdrop {
   }
 
   // 달 + 달무리
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(1.1, 48), new THREE.MeshBasicMaterial({ color: "#fff6d8", fog: false }));
-  moon.position.set(-6.5, 6.8, -24);
-  const halo = glowSprite("#fff0c8", 0.55);
-  halo.material.fog = false;
-  halo.position.copy(moon.position).add(new THREE.Vector3(0, 0, -0.1));
-  halo.scale.setScalar(8);
-  g.add(halo, moon);
+  // 둘 다 늘 카메라를 보는 스프라이트 + 그리는 순서 고정(별 → 달무리 → 달).
+  // 하나만 카메라를 보면 비스듬할 때 서로 뚫고 나와서 달이 가로로 잘려 보여요
+  const layer = (map: THREE.Texture, size: number, order: number, extra: THREE.SpriteMaterialParameters = {}) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false, toneMapped: false, ...extra }));
+    s.position.set(-6.5, 6.8, -24);
+    s.scale.setScalar(size);
+    s.renderOrder = order;
+    g.add(s);
+  };
+  layer(haloTexture(), 13, -3, { color: "#ffe9c4", opacity: 0.6 });
+  layer(moonTexture(), 3, -2);
 
   // 별 (반짝)
   const n = 160, arr = new Float32Array(n * 3), ph = new Float32Array(n);
@@ -224,12 +337,29 @@ function outdoor(theme: RoomTheme): Backdrop {
     arr[i * 3 + 1] = 2 + Math.sin(e) * r * 0.6;
     arr[i * 3 + 2] = -Math.cos(a) * r * Math.cos(e) - 4;
     ph[i] = rnd() * 6;
+    // 초승달 안쪽(파인 곳)에 별이 비치지 않게 치워요
+    if (Math.hypot(arr[i * 3] / -arr[i * 3 + 2] + 6.5 / 24, (arr[i * 3 + 1] - 3) / -arr[i * 3 + 2] - 3.8 / 24) < 0.075) arr[i * 3 + 1] = -60;
   }
   const sg = new THREE.BufferGeometry();
   sg.setAttribute("position", new THREE.BufferAttribute(arr, 3));
-  const starMat = new THREE.PointsMaterial({ map: softDot(), size: 0.5, transparent: true, depthWrite: false, fog: false, color: "#fffbe8" });
-  g.add(new THREE.Points(sg, starMat));
+  const starMat = new THREE.PointsMaterial({ map: softDot(), size: 0.42, transparent: true, depthWrite: false, fog: false, color: "#fffbe8", toneMapped: false });
+  const stars = new THREE.Points(sg, starMat);
+  stars.renderOrder = -4; // 달 뒤에
+  g.add(stars);
   updates.push((t) => (starMat.opacity = 0.75 + 0.25 * Math.sin(t * 1.7)));
+  // 크게 반짝이는 별 몇 개 (✦) — 저마다 다른 때에 빛나요
+  [[-11, 9.6, 0.9], [-9.6, 4.6, 0.6], [-3.4, 9.2, 0.7], [-2.6, 5.6, 0.5], [3.2, 9, 0.6], [4.6, 5.4, 0.95], [7.6, 8, 0.7], [10.5, 5, 0.55], [12.5, 9.4, 0.9], [-15, 6.6, 0.7], [16, 6.4, 0.7]].forEach(([x, y, size], i) => {
+    const m = new THREE.SpriteMaterial({ map: sparkleTexture(), color: i % 3 ? "#fff4cf" : "#e6e4ff", transparent: true, depthWrite: false, fog: false, toneMapped: false });
+    const s = new THREE.Sprite(m);
+    s.position.set(x, y, -25);
+    s.renderOrder = -4;
+    g.add(s);
+    updates.push((t) => {
+      const k = 0.5 + 0.5 * Math.sin(t * (0.9 + (i % 4) * 0.25) + i * 2.3);
+      m.opacity = 0.35 + 0.65 * k;
+      s.scale.setScalar(size * (0.8 + 0.35 * k));
+    });
+  });
 
   return {
     group: g,
@@ -282,16 +412,20 @@ function room(theme: RoomTheme, wallHex: string): Backdrop {
   bar(0.18, H + 0.3, W / 2 + 0.06, 0);
   bar(0.08, H, 0, 0);
   bar(W, 0.08, 0, 0.2);
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(0.32, 32), new THREE.MeshBasicMaterial({ color: "#fff4cf" }));
-  moon.position.set(0.85, 1.05, -0.01);
-  const moonGlow = glowSprite("#fff0c8", 0.5);
-  moonGlow.position.copy(moon.position);
-  moonGlow.scale.setScalar(1.8);
-  win.add(glass, moonGlow, moon);
-  // 창밖 먼 언덕
-  const hill = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40, 0, Math.PI), new THREE.MeshBasicMaterial({ color: theme.hills }));
-  hill.position.set(-0.6, -H / 2, -0.015);
-  hill.scale.set(1, 0.35, 1);
+  // 창밖 달 (창에 붙은 판이라 유리와 나란해요. 달무리는 창틀 밖으로 안 나가는 크기)
+  const pane = (map: THREE.Texture, size: number, z: number, order: number, extra: THREE.MeshBasicMaterialParameters = {}) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, ...extra }));
+    m.position.set(0.7, 0.9, z);
+    m.renderOrder = order;
+    win.add(m);
+  };
+  win.add(glass);
+  pane(haloTexture(), 1.3, -0.014, -3, { color: "#ffe9c4", opacity: 0.6 });
+  pane(moonTexture(), 0.72, -0.01, -2);
+  // 창밖 먼 언덕 (창보다 넓으면 창틀 밖 벽에 삐져나와요)
+  const hill = new THREE.Mesh(new THREE.CircleGeometry(W / 2 + 0.04, 40, 0, Math.PI), new THREE.MeshBasicMaterial({ color: theme.hills }));
+  hill.position.set(0, -H / 2, -0.015);
+  hill.scale.set(1, 0.5, 1);
   win.add(hill);
   // 창밖에 내리는 눈 (창 크기 안에서만)
   const flakes = snowfall(90, { x: W - 0.1, y: H - 0.1, z: 0.01, cy: -H / 2 + 0.05, cz: -0.012 }, 0.07, rnd);

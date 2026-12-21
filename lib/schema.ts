@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
   username   text PRIMARY KEY,
   nickname   text NOT NULL,
   salt       text NOT NULL,
-  hash       text NOT NULL,            -- scrypt 비밀번호 해시
+  hash       text NOT NULL,            -- scrypt 비밀번호 해시 (카카오로만 가입했으면 빈칸)
   has_tree   boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -52,6 +52,13 @@ CREATE TABLE IF NOT EXISTS malang (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS malang_ref_idx ON malang (referred_by);
+
+-- 카카오 로그인 연결 (카카오 회원번호 ↔ 우리 아이디, 하나씩만)
+CREATE TABLE IF NOT EXISTS kakao (
+  kakao_id   text PRIMARY KEY,
+  username   text NOT NULL UNIQUE REFERENCES users(username) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 `;
 
 /** 이미 만들어진 DB에 나중에 추가한 칼럼들 (여러 번 실행해도 안전) */
@@ -60,4 +67,4 @@ export const MIGRATIONS = [
   "ALTER TABLE letters ADD COLUMN IF NOT EXISTS from_user text",
 ];
 /** 이 테이블이 있으면 스키마·마이그레이션이 다 끝난 거예요 (새 표를 추가하면 여기를 바꿔요) */
-export const SCHEMA_MARKER = "public.malang";
+export const SCHEMA_MARKER = "public.kakao";

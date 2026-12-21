@@ -104,6 +104,13 @@ export default function MalangPlayground() {
   const fOk = okFriends.includes(friend), aOk = okAccs.includes(acc);
   const lockTitle = (kind: "friend" | "acc", id: string) => `🔒 ${missionFor(kind, id)?.title ?? ""}`;
 
+  // 잠긴 걸 누르면 말랑이가 여는 방법을 알려 줘요
+  const explainLock = (kind: "friend" | "acc", id: string) => {
+    setLine(me ? missionFor(kind, id)?.hint ?? null : "가입하면 다른 친구들도 만날 수 있어요!");
+    if (lineTimer.current) clearTimeout(lineTimer.current);
+    lineTimer.current = setTimeout(() => setLine(null), 4000);
+  };
+
   const night = bg === "night";
   return (
     <main className="malang-play">
@@ -127,7 +134,7 @@ export default function MalangPlayground() {
             <div className="mpl-friends">
               {MALANG_FRIENDS.map((f) => (
                 <button key={f.id} className={`mpl-friend ${friend === f.id ? "on" : ""} ${okFriends.includes(f.id) ? "" : "locked"}`} aria-pressed={friend === f.id}
-                  disabled={!okFriends.includes(f.id)} title={okFriends.includes(f.id) ? f.name : lockTitle("friend", f.id)} onClick={() => { setFriend(f.id); malangSound.ui(); }}>
+                  title={okFriends.includes(f.id) ? f.name : lockTitle("friend", f.id)} onClick={() => { malangSound.ui(); if (okFriends.includes(f.id)) setFriend(f.id); else explainLock("friend", f.id); }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={malangArt(f.id, "plain")} alt="" />
                   <span>{okFriends.includes(f.id) ? f.name : `🔒 ${f.name}`}</span>
@@ -141,7 +148,7 @@ export default function MalangPlayground() {
             <div className="mpl-accs">
               {MALANG_ACCS.map((a) => (
                 <button key={a.id} className={`mpl-acc ${acc === a.id ? "on" : ""} ${okAccs.includes(a.id) ? "" : "locked"}`} aria-pressed={acc === a.id}
-                  disabled={!okAccs.includes(a.id)} title={okAccs.includes(a.id) ? a.name : lockTitle("acc", a.id)} onClick={() => { setAcc(a.id); malangSound.ui(); }}>
+                  title={okAccs.includes(a.id) ? a.name : lockTitle("acc", a.id)} onClick={() => { malangSound.ui(); if (okAccs.includes(a.id)) setAcc(a.id); else explainLock("acc", a.id); }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={malangArt(showF, a.id)} alt="" />
                   <span>{okAccs.includes(a.id) ? a.name.replace(/^\S+\s/, "") : `🔒 ${a.name.replace(/^\S+\s/, "")}`}</span>
@@ -180,7 +187,7 @@ export default function MalangPlayground() {
 
           {me ? (
             <div className="mpl-apply">
-              <button className="btn" onClick={applyToMe} disabled={!fOk || !aOk}>🧸 이 모습으로 내 비서 바꾸기</button>
+              <button className="btn" onClick={applyToMe} disabled={!fOk || !aOk}>🧸 이 모습으로 데리고 다니기</button>
               {msg && <span className="mpl-msg" role="status">{msg}</span>}
             </div>
           ) : (

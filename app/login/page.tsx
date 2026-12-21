@@ -1,2 +1,7 @@
 import AuthForm from "@/components/AuthForm";
-export default function Page() { return <AuthForm mode="login" />; }
+import { kakaoReady } from "@/lib/kakao";
+
+export const dynamic = "force-dynamic";
+export default async function Page({ searchParams }: { searchParams: Promise<{ kakao?: string }> }) {
+  return <AuthForm mode="login" kakao={kakaoReady()} notice={(await searchParams).kakao} />;
+}

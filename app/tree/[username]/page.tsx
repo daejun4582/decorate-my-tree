@@ -1,7 +1,7 @@
 "use client";
 // 트리 보기 + 편지 달기 화면 (메리 트리스마스 · "내 트리를 꾸며조!" 링크를 누르면 열리는 곳)
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import TreeScene from "@/components/TreeScene";
 import ModelThumb from "@/components/ModelThumb";
@@ -26,7 +26,6 @@ const dDay = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - D
 
 export default function TreePage() {
   const { username } = useParams<{ username: string }>();
-  const router = useRouter();
   const [data, setData] = useState<Data | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -91,18 +90,27 @@ export default function TreePage() {
   const [sharing, setSharing] = useState(false);
   async function share() { setSharing(true); }
   const shareUrl = typeof window === "undefined" ? "" : `${location.origin}/tree/${username}${data?.isOwner ? `?ref=${encodeURIComponent(username)}` : ""}`; // 내 링크엔 ref → '친구 데려오기' 미션
+  const sharedRef = useRef<Promise<unknown> | null>(null);
   const markShared = () => {
     if (!data?.isOwner) return;
-    fetch("/api/malang", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: true }) })
-      .then(() => malangBus.refresh()).catch(() => {});
+    sharedRef.current = fetch("/api/malang", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: true }) })
+      .catch(() => {});
   };
+  // 공유창을 닫으면 말랑이가 받은 선물과 다음 할 일을 알려 줘요
+  const closeShare = useCallback(() => {
+    setSharing(false);
+    void sharedRef.current?.then(() => malangBus.did({ kind: "shared" }));
+    sharedRef.current = null;
+  }, []);
+  // 다른 화면에서 '링크 보내기'를 누르고 왔으면(?share=1) 공유창을 바로 열어요
+  const isMine = !!data?.isOwner;
+  useEffect(() => {
+    if (!isMine || !new URLSearchParams(location.search).has("share")) return;
+    setSharing(true);
+    window.history.replaceState(null, "", location.pathname);
+  }, [isMine]);
 
   shareRef.current = share;
-
-  async function logout() {
-    await fetch("/api/logout", { method: "POST" });
-    router.push("/");
-  }
 
   if (notFound)
     return (
@@ -137,7 +145,7 @@ export default function TreePage() {
               <Link className="btn small ghost" href="/edit">🎨 꾸미기</Link>
               <Link className="btn small ghost" href="/friends">🔍 친구 찾기</Link>
               <button className="btn small ghost" onClick={() => setInbox(true)}>📬 편지함</button>
-              <button className="btn small ghost" onClick={logout}>로그아웃</button>
+              <Link className="btn small ghost" href="/account">👤 내 계정</Link>
             </>
           ) : (
             <>
@@ -173,8 +181,7 @@ export default function TreePage() {
             setWriting(false);
             flash("💌 편지를 달았어요!");
             await load();
-            malangBus.refresh(); // '편지 쓰기' 미션 확인
-            malangBus.say("편지 써 줘서 고마워요! 💌");
+            malangBus.did({ kind: "wrote", to: owner.nickname }); // 말랑이가 선물과 다음 할 일을 알려 줘요
           }}
         />
       )}
@@ -184,7 +191,7 @@ export default function TreePage() {
           url={shareUrl}
           title="메리 트리스마스 🎄"
           text={`${owner.nickname}의 크리스마스 트리에 편지를 달아줘! 💌`}
-          onClose={() => setSharing(false)}
+          onClose={closeShare}
           onShared={markShared}
           onToast={flash}
         />

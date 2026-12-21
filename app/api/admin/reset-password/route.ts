@@ -2,7 +2,7 @@
 // 운영자 = 환경 변수 ADMIN_USERS 에 적힌 아이디로 로그인한 사람만
 // (비밀번호는 scrypt 해시라 원래 것은 알 수 없어요. 새로 정하는 것만 돼요. 트리·편지는 그대로)
 import { NextResponse } from "next/server";
-import { currentUsername, hashPassword, isAdmin, USERNAME_RE } from "@/lib/auth";
+import { currentUsername, hashPassword, isAdmin, passwordProblem, USERNAME_RE } from "@/lib/auth";
 import { setUserPassword } from "@/lib/db";
 import { allow, clientIp } from "@/lib/rate-limit";
 
@@ -18,7 +18,8 @@ export async function POST(req: Request) {
   const username = String(body.username ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
   if (!USERNAME_RE.test(username)) return NextResponse.json({ error: "아이디는 영어 소문자/숫자/_ 3~20자예요." }, { status: 400 });
-  if (password.length < 4) return NextResponse.json({ error: "비밀번호는 4자 이상!" }, { status: 400 });
+  const bad = passwordProblem(password);
+  if (bad) return NextResponse.json({ error: bad }, { status: 400 });
 
   const { salt, hash } = hashPassword(password);
   const nickname = await setUserPassword(username, salt, hash);

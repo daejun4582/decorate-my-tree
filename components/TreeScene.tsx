@@ -10,7 +10,7 @@ import {
 } from "@/lib/assets";
 import { buildPastelTree } from "@/lib/pastelTree";
 import { getTheme } from "@/lib/themes";
-import { buildBackdrop, glowSprite, softDot } from "@/lib/backdrop";
+import { buildBackdrop, glowSprite, softDot, treeStarGlow } from "@/lib/backdrop";
 import { letterSize, type Decoration, type PublicLetter, type TreeConfig } from "@/lib/types";
 
 /** 꾸미기 도구: 소품 놓기 / 지우개 / 고르기(놓은 소품을 골라 방향·크기·위치 바꾸기) */
@@ -131,6 +131,7 @@ export default function TreeScene(props: Props) {
     let ghostKey = "";
     let snow: THREE.Points | null = null;
     let star: THREE.Object3D | null = null;
+    let pastelStar: { obj: THREE.Object3D; update: (t: number) => void } | null = null;
     let fireLevel = 8;
     let selBox: THREE.BoxHelper | null = null;
     let backdropUpdate: (t: number) => void = () => {};
@@ -161,6 +162,7 @@ export default function TreeScene(props: Props) {
       hovered = null;
       snow = null;
       star = null;
+      pastelStar = null;
       const backdrop = buildBackdrop(theme, tree.bgColor);
       content.add(backdrop.group);
       scene.background = backdrop.background;
@@ -215,6 +217,13 @@ export default function TreeScene(props: Props) {
         content.add(treeObj);
         content.updateMatrixWorld(true);
         top = new THREE.Box3().setFromObject(treeObj).max.y;
+        // 별빛은 키를 잰 다음에 붙여요 (빛까지 키로 재면 이미 달린 편지 자리가 달라져요)
+        const s = treeObj.getObjectByName("pastel-star");
+        if (s) {
+          const g = treeStarGlow();
+          s.add(g.group);
+          pastelStar = { obj: s, update: g.update };
+        }
       }
 
       // 트리 겉면의 한 점 찾기: 바깥에서 가운데 쪽으로 광선을 쏴서 처음 닿는 곳
@@ -506,6 +515,10 @@ export default function TreeScene(props: Props) {
         label.style.opacity = "1";
       } else label.style.opacity = "0";
       if (star) star.rotation.y = t * 0.8;
+      if (pastelStar) {
+        pastelStar.obj.rotation.y = Math.sin(t * 0.7) * 0.3; // 살짝 갸웃갸웃 → 빛이 흘러요
+        pastelStar.update(t);
+      }
       if (snow) {
         const a = snow.geometry.attributes.position as THREE.BufferAttribute;
         for (let i = 0; i < a.count; i++) {

@@ -31,6 +31,7 @@ export const malangArt = (friend: MalangFriend, acc: MalangAcc) => `/malang/${fr
 export const malangName = (friend: MalangFriend) => MALANG_FRIENDS.find((f) => f.id === friend)?.name ?? "말랑이";
 
 // ── 미션: 서비스를 쓰는 행동을 하면 친구·꾸미기가 열려요 ──
+// 목록으로 보여 주지 않고, 말랑이가 그때그때 '다음 할 일'로 하나씩 알려 줘요 (components/MalangDock.tsx)
 // 숫자나 순서를 바꾸고 싶으면 여기만 고치면 돼요 (서버·화면이 같이 씁니다)
 export type MalangMetrics = {
   signup: number; // 로그인했으면 1
@@ -46,8 +47,9 @@ export type MalangMetrics = {
 export type MalangReward = { kind: "friend"; id: MalangFriend } | { kind: "acc"; id: MalangAcc };
 export type MalangMission = {
   id: string;
-  title: string; // 설정창에 보이는 미션
-  hint: string; // 말랑이가 알려 주는 말
+  title: string; // 짧은 이름 (잠긴 친구 설명에 써요)
+  hint: string; // 말랑이가 다음 할 일을 알려 주는 말
+  todo: string; // 그 말풍선에 달리는 버튼
   metric: keyof MalangMetrics;
   goal: number;
   rewards: MalangReward[]; // 한 미션에 여러 개를 줄 수 있어요 (없으면 [])
@@ -63,11 +65,11 @@ export const DEFAULT_ACC: MalangAcc = "hat";
 
 // 쉽고 금방 끝나게: 가입 → 트리 → 공유(제일 크게!) → 편지 쓰기 → 편지 받기
 export const MALANG_MISSIONS: MalangMission[] = [
-  { id: "signup", title: "가입하기", hint: "가입하면 저를 데려갈 수 있어요!", metric: "signup", goal: 1, rewards: [F("mochi"), A("hat")] },
-  { id: "tree", title: "내 트리 만들기", hint: "내 트리를 만들면 진저쿠키가 놀러 와요!", metric: "tree", goal: 1, rewards: [F("ginger")] },
-  { id: "share", title: "내 트리 링크 공유하기", hint: "링크를 공유하면 친구 3명이 한꺼번에 놀러 와요! 목도리도 줄게요", metric: "shared", goal: 1, rewards: [F("star"), F("cocoa"), F("ornament"), A("scarf")] },
-  { id: "write1", title: "친구 트리에 편지 1통 쓰기", hint: "친구 트리에 편지를 써 주면 트리젤리랑 루돌프 뿔을 줄게요!", metric: "wrote", goal: 1, rewards: [F("tree"), A("antlers")] },
-  { id: "receive1", title: "첫 편지 받기", hint: "링크를 보내면 친구들이 편지를 달아 줘요 💌", metric: "received", goal: 1, rewards: [] },
+  { id: "signup", title: "가입하기", hint: "가입하면 저를 데려갈 수 있어요!", todo: "🎄 가입하기", metric: "signup", goal: 1, rewards: [F("mochi"), A("hat")] },
+  { id: "tree", title: "내 트리 만들기", hint: "내 트리를 만들어 볼까요? 다 만들면 진저쿠키가 놀러 와요!", todo: "🎨 트리 꾸미기", metric: "tree", goal: 1, rewards: [F("ginger")] },
+  { id: "share", title: "내 트리 링크 공유하기", hint: "이제 친구들에게 트리 링크를 보내요! 보내면 말랑 친구 3명이 한꺼번에 놀러 와요", todo: "🔗 링크 보내기", metric: "shared", goal: 1, rewards: [F("star"), F("cocoa"), F("ornament"), A("scarf")] },
+  { id: "write1", title: "친구 트리에 편지 1통 쓰기", hint: "이번엔 친구 트리에 편지를 써 볼까요? 트리젤리랑 루돌프 뿔을 줄게요!", todo: "💌 친구 찾아가기", metric: "wrote", goal: 1, rewards: [F("tree"), A("antlers")] },
+  { id: "receive1", title: "첫 편지 받기", hint: "이제 편지를 기다려요. 링크를 더 보내면 더 많이 와요 💌", todo: "🔗 링크 더 보내기", metric: "received", goal: 1, rewards: [] },
 ];
 
 export const EMPTY_METRICS: MalangMetrics = { signup: 0, tree: 0, shared: 0, wrote: 0, received: 0, saved: 0, invited: 0, squish: 0 };

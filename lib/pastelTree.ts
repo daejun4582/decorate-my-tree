@@ -20,8 +20,9 @@ const DEFAULT_BALLS = ["#f4a7a0", "#f6c9de", "#a9e3d3", "#f8d98a", "#ffffff", "#
 
 // 층마다 "눈에 보이는 밝기(휘도)"를 확실히 다르게 (아래 진하게 → 위 밝게).
 // HSL 밝기는 색마다 느낌이 달라서(같은 값이어도 분홍은 어둡고 민트·하늘은 밝아 보임) 휘도로 맞춰요.
-const GRAD_LUMA = [0.22, 0.37, 0.55, 0.76]; // 그라데이션: 차이를 크게
-const MIX_LUMA = [0.4, 0.5, 0.61, 0.74]; // 믹스: 색이 달라서 조금만
+// 맨 아래층이 0.4 보다 어두우면 핫핑크·진파랑 같은 원색이 돼요 → 파스텔은 0.5 부터
+const GRAD_LUMA = [0.51, 0.61, 0.72, 0.84]; // 그라데이션
+const MIX_LUMA = [0.56, 0.63, 0.71, 0.8]; // 믹스: 색이 달라서 조금만
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 function luma(hex: string) {
@@ -45,29 +46,29 @@ function colorAt(hue: number, sat: number, target: number) {
 
 /** 그라데이션: 한 가지 색으로, 아래는 진하고 위로 갈수록 밝아요 */
 function gradient(name: string, hue: number, sat: number, lumas = GRAD_LUMA, garland = "#fff1d6", trunk = "#e3b3a5"): PastelPalette {
-  return { name, group: "gradient", layers: lumas.map((y) => colorAt(hue, sat, y)), garland, star: "#f7da7a", trunk };
+  return { name, group: "gradient", layers: lumas.map((y) => colorAt(hue, sat, y)), garland, star: "#ffe7a3", trunk };
 }
 /** 믹스: 층마다 다른 색 + 밝기도 조금씩 달라서 옆 층과 섞여 보이지 않아요 */
 function mix(name: string, hues: number[], sat: number, garland = "#fff1d6", trunk = "#e6b8a8"): PastelPalette {
-  return { name, group: "mix", layers: hues.map((h, i) => colorAt(h, sat, MIX_LUMA[i])), garland, star: "#f7da7a", trunk };
+  return { name, group: "mix", layers: hues.map((h, i) => colorAt(h, sat, MIX_LUMA[i])), garland, star: "#ffe7a3", trunk };
 }
 
 // 학생들이 AI와 색을 추가해 보기 좋은 곳! (키는 영어 소문자만, 색상 각도: 0 빨강 · 60 노랑 · 120 초록 · 210 하늘 · 270 보라 · 330 분홍)
 export const PASTEL_PALETTES: Record<string, PastelPalette> = {
   // 그라데이션 (한 색)
-  mint: gradient("민트", 164, 0.55),
-  strawberry: gradient("딸기우유", 340, 0.75),
-  lilac: gradient("라벤더", 262, 0.6),
-  sky: gradient("하늘", 210, 0.7),
-  lemon: gradient("레몬", 46, 0.85, [0.42, 0.53, 0.65, 0.79], "#ffffff"),
-  peach: gradient("복숭아", 22, 0.85),
-  matcha: gradient("말차", 95, 0.45),
-  snow: gradient("눈꽃", 225, 0.5, [0.45, 0.57, 0.7, 0.84], "#f9b7cc", "#d9b9c4"),
+  mint: gradient("민트", 164, 0.48, [0.54, 0.63, 0.73, 0.85]),
+  strawberry: gradient("딸기우유", 340, 0.8),
+  lilac: gradient("라벤더", 262, 0.7),
+  sky: gradient("하늘", 210, 0.75),
+  lemon: gradient("레몬", 46, 0.88, [0.74, 0.79, 0.84, 0.9], "#ffffff"),
+  peach: gradient("복숭아", 22, 0.88, [0.56, 0.64, 0.74, 0.85]),
+  matcha: gradient("말차", 95, 0.42, [0.56, 0.64, 0.74, 0.85]),
+  snow: gradient("눈꽃", 225, 0.55, [0.6, 0.69, 0.78, 0.88], "#f9b7cc", "#d9b9c4"),
   // 믹스 (여러 색)
-  lavender: mix("라벤더 믹스", [228, 165, 265, 290], 0.55),
-  macaron: mix("마카롱", [345, 40, 155, 255], 0.65, "#ffffff"),
-  cottoncandy: mix("솜사탕", [210, 250, 320, 340], 0.65, "#fff4e0"),
-  aurora: mix("오로라", [175, 200, 255, 320], 0.5),
+  lavender: mix("라벤더 믹스", [228, 165, 265, 290], 0.6),
+  macaron: mix("마카롱", [345, 40, 155, 255], 0.7, "#ffffff"),
+  cottoncandy: mix("솜사탕", [210, 250, 320, 340], 0.7, "#fff4e0"),
+  aurora: mix("오로라", [175, 200, 255, 320], 0.55),
 };
 export const DEFAULT_PASTEL = "lavender";
 
@@ -190,17 +191,52 @@ function radiusAt(y: number) {
   return r;
 }
 
-/** 둥글게 부푼 별 */
-function puffyStar(color: string) {
-  const s = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 ? 0.17 : 0.38, a = (i / 10) * Math.PI * 2 + Math.PI / 2;
-    if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    else s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+/**
+ * 등불처럼 빛나는 동글동글한 별 (뒤 빛은 TreeScene 에서 붙여요)
+ *  chub  : 몸통이 얼마나 두툼한지 (0.5 날씬 ~ 0.8 거의 동그라미)
+ *  round : 끝이 얼마나 둥근지 (0.1 뾰족 ~ 0.4 아주 둥글)
+ */
+export function puffyStar(color: string, chub = 0.58, round = 0.22) {
+  const OUT = 0.420463; // 별 꼭대기 높이 — 바꾸면 이미 달린 편지 자리도 조금씩 움직여요
+  const DEPTH = 0.2, N = 180;
+  // 1) 뾰족한 별(꼭짓점 10개)을 round 만큼 바깥으로 불려서 끝을 둥글게 → 각도마다 반지름을 재요
+  const tip = 1 - round, dent = chub - round * 0.6;
+  const pts = Array.from({ length: 10 }, (_, i) => {
+    const a = Math.PI / 2 + (i / 10) * Math.PI * 2, r = i % 2 ? dent : tip;
+    return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r);
+  });
+  const seg = new THREE.Vector2(), q = new THREE.Vector2();
+  const near = (x: number, y: number) => Math.min(...pts.map((a, i) => {
+    seg.copy(pts[(i + 1) % 10]).sub(a);
+    q.set(x, y).sub(a);
+    return q.addScaledVector(seg, -THREE.MathUtils.clamp(q.dot(seg) / seg.lengthSq(), 0, 1)).length();
+  }));
+  const raw = Array.from({ length: N }, (_, i) => {
+    const a = (i / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    let r = 1.05;
+    while (near(c * r, s * r) > round) r -= 0.004;
+    return r;
+  });
+  // 2) 옆과 평균을 내서 움푹한 곳도 부드럽게, 꼭대기가 정확히 OUT 이 되게
+  const soft = raw.map((_, i) => { let t = 0; for (let k = -5; k <= 5; k++) t += raw[(i + k + N) % N]; return t / 11; });
+  const fit = OUT / soft[N / 4], mean = soft.reduce((x, y) => x + y, 0) / N;
+  // 3) 가운데로 갈수록 도톰하게 부풀리기
+  const geo = new ParametricGeometry((u, v, out) => {
+    const a = u * Math.PI * 2, p = v * Math.PI;
+    const at = ((u % 1) + 1) % 1 * N, i = Math.floor(at) % N; // 사이 값은 이어서 (명암 계산에 필요해요)
+    const edge = THREE.MathUtils.lerp(soft[i], soft[(i + 1) % N], at - Math.floor(at));
+    // 가운데는 동그랗게, 가장자리로 갈수록 별 모양 → 중심에 주름이 안 모여요
+    const r = THREE.MathUtils.lerp(mean, edge, THREE.MathUtils.smoothstep(Math.sin(p), 0, 1)) * fit * Math.sin(p);
+    out.set(Math.cos(a) * r, Math.sin(a) * r, DEPTH * Math.cos(p));
+  }, N, 32);
+  // 앞·뒤 한가운데는 점들이 한곳에 모여 방향(노멀)이 없어요 → 정면을 보게 정해 줘요 (안 하면 까만 점이 생겨요)
+  const n = geo.attributes.normal, row = N + 1;
+  for (let i = 0; i < row; i++) {
+    n.setXYZ(i, 0, 0, Math.sign(n.getZ(row + i)) || 1);
+    const back = n.count - row + i;
+    n.setXYZ(back, 0, 0, Math.sign(n.getZ(back - row)) || -1);
   }
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 6, curveSegments: 8 });
-  g.center();
-  return new THREE.Mesh(g, clay(color, { clearcoat: 0.7, emissive: new THREE.Color(color), emissiveIntensity: 0.12 }));
+  return new THREE.Mesh(geo, clay(color, { side: THREE.DoubleSide, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3, sheen: 0, emissive: new THREE.Color("#ffc65a"), emissiveIntensity: 0.55 }));
 }
 
 /**

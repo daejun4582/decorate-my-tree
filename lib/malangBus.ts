@@ -13,6 +13,9 @@ export type MalangTreeInfo = {
   onShare?: () => void;
 };
 
+/** 편지를 달았어요(누구에게) / 내 트리 링크를 보냈어요 */
+export type MalangDid = { kind: "wrote"; to: string } | { kind: "shared" };
+
 let tree: MalangTreeInfo | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -21,6 +24,8 @@ export const malangBus = {
   setTree(info: MalangTreeInfo | null) { tree = info; emit(); },
   /** 미션 진행이 바뀌었을 수 있어요 (공유, 편지 쓰기, ⭐ 저장 등) */
   refresh() { window.dispatchEvent(new Event("malang:refresh")); },
+  /** 방금 한 일을 알려 주기 → 말랑이가 받은 선물과 다음 할 일을 말해 줘요 */
+  did(what: MalangDid) { window.dispatchEvent(new CustomEvent("malang:did", { detail: what })); },
   /** 말랑이에게 한마디 시키기 */
   say(text: string) { window.dispatchEvent(new CustomEvent("malang:say", { detail: text })); },
 };

@@ -34,9 +34,13 @@ export function hashPassword(password: string, salt = randomBytes(16).toString("
 }
 
 export function checkPassword(user: User, password: string) {
+  if (!user.hash) return false; // 카카오로만 가입해서 비밀번호가 없어요
   const { hash } = hashPassword(password, user.salt);
   return timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(user.hash, "hex"));
 }
+
+/** 새 비밀번호로 쓸 수 있는지 (안 되면 이유) */
+export const passwordProblem = (pw: string) => (pw.length < 4 ? "비밀번호는 4자 이상!" : pw.length > 200 ? "비밀번호가 너무 길어요." : null);
 
 /** 아이디 형식이 아니면 저장소를 아예 읽지 않아요 (../ 같은 경로 조작 차단) */
 export const getUser = async (username: string): Promise<User | null> =>
@@ -47,6 +51,26 @@ export const assertSessionReady = () => void secret();
 
 function sign(v: string) {
   return createHmac("sha256", secret()).update(v).digest("base64url");
+}
+
+// ── 잠깐 쓰는 쿠키 (카카오에 다녀오는 동안 기억할 것) ──
+// 이름과 끝나는 시각까지 같이 서명해서, 다른 용도로 돌려쓰거나 고칠 수 없어요
+export async function setTicket(name: string, data: Record<string, string>, minutes: number) {
+  const body = Buffer.from(JSON.stringify({ ...data, exp: Date.now() + minutes * 60_000 })).toString("base64url");
+  (await cookies()).set(name, `${body}.${sign(`ticket:${name}:${body}`)}`, {
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: minutes * 60,
+  });
+}
+export async function readTicket(name: string): Promise<Record<string, string> | null> {
+  const [body, sig] = ((await cookies()).get(name)?.value ?? "").split(".");
+  if (!body || !sig) return null;
+  const a = Buffer.from(sig), b = Buffer.from(sign(`ticket:${name}:${body}`));
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  const { exp, ...data } = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+  return exp > Date.now() ? data : null;
+}
+export async function clearTicket(name: string) {
+  (await cookies()).delete(name);
 }
 
 export async function setSession(username: string) {

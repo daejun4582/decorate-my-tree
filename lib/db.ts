@@ -93,7 +93,7 @@ export async function createUser(u: User): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** 비밀번호 바꾸기 (운영자 재설정). 없는 아이디면 null, 있으면 닉네임 */
+/** 비밀번호 바꾸기 (본인 변경, 운영자 재설정). 없는 아이디면 null, 있으면 닉네임 */
 export async function setUserPassword(username: string, salt: string, hash: string): Promise<string | null> {
   if (!usingPostgres) {
     const u = await readJSON<User>(`users/${username}.json`);
@@ -104,6 +104,60 @@ export async function setUserPassword(username: string, salt: string, hash: stri
   const sql = await db();
   const rows = (await sql`UPDATE users SET salt = ${salt}, hash = ${hash} WHERE username = ${username} RETURNING nickname`) as { nickname: string }[];
   return rows[0]?.nickname ?? null;
+}
+
+// ── 카카오 로그인 연결 ────────────────────────────────────────
+type KakaoLink = { kakaoId: string; username: string };
+
+/** 이 카카오 계정에 연결된 우리 아이디 */
+export async function userByKakao(kakaoId: string): Promise<string | null> {
+  if (!usingPostgres) return (await readJSON<KakaoLink>(`kakao/${kakaoId}.json`))?.username ?? null;
+  const sql = await db();
+  const rows = (await sql`SELECT username FROM kakao WHERE kakao_id = ${kakaoId}`) as { username: string }[];
+  return rows[0]?.username ?? null;
+}
+
+export async function hasKakao(username: string): Promise<boolean> {
+  if (!usingPostgres) return (await readAll<KakaoLink>("kakao/")).some((k) => k.username === username);
+  const sql = await db();
+  return (await sql`SELECT 1 FROM kakao WHERE username = ${username}`).length > 0;
+}
+
+/** 연결하기. 이 카카오나 이 아이디가 이미 다른 데 연결돼 있으면 false */
+export async function linkKakao(kakaoId: string, username: string): Promise<boolean> {
+  if (!usingPostgres) {
+    const all = await readAll<KakaoLink>("kakao/");
+    const same = all.find((k) => k.kakaoId === kakaoId || k.username === username);
+    if (same) return same.kakaoId === kakaoId && same.username === username;
+    await writeJSON(`kakao/${kakaoId}.json`, { kakaoId, username });
+    return true;
+  }
+  const sql = await db();
+  await sql`INSERT INTO kakao (kakao_id, username) VALUES (${kakaoId}, ${username}) ON CONFLICT DO NOTHING`;
+  return (await userByKakao(kakaoId)) === username;
+}
+
+/** 카카오로 가입: 회원과 연결을 한 번에 만들어요 (하나라도 겹치면 아무것도 안 만들어요) */
+export async function createKakaoUser(u: User, kakaoId: string): Promise<"ok" | "username" | "kakao"> {
+  if (await userByKakao(kakaoId)) return "kakao";
+  if (!usingPostgres) {
+    if (!(await createUser(u))) return "username";
+    await linkKakao(kakaoId, u.username);
+    return "ok";
+  }
+  const sql = await db();
+  try {
+    await sql.transaction([
+      sql`INSERT INTO users (username, nickname, salt, hash, has_tree, created_at)
+          VALUES (${u.username}, ${u.nickname}, ${u.salt}, ${u.hash}, ${u.hasTree}, ${u.createdAt})`,
+      sql`INSERT INTO kakao (kakao_id, username) VALUES (${kakaoId}, ${u.username})`,
+    ]);
+    return "ok";
+  } catch (e) {
+    const err = e as { code?: string; constraint?: string };
+    if (err.code !== "23505") throw e; // 23505 = 이미 있는 값
+    return err.constraint?.startsWith("kakao") ? "kakao" : "username";
+  }
 }
 
 /** 트리를 만든 친구 목록 (이름순) */

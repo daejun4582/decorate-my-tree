@@ -1,27 +1,30 @@
 "use client";
 // 말랑 비서 — 모든 화면 오른쪽 아래에서 따라다녀요 (app/layout.tsx 에 한 번만 들어가서 화면을 옮겨도 이어져요)
 // - 처음 온 사람: 말랑산타를 만져 볼 수 있고, 가입하면 데려갈 수 있어요
-// - 미션을 하면 친구·꾸미기가 열려요 (lib/malang.ts MALANG_MISSIONS, 공유하면 3명이 한꺼번에)
-// - 발밑 🧸 = 설정창 (친구·꾸미기 / 세부 설정: 소리·크기·숨기기 / 미션)
+// - 트리 만들기 → 링크 보내기 → 편지 쓰기를 하나 할 때마다 받은 선물과 '다음 할 일'을 말풍선으로 알려 줘요 (lib/malang.ts MALANG_MISSIONS)
+// - 발밑 ⚙️ 설정 = 친구·꾸미기 / 소리·크기·숨기기 / 계정
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createMalangEngine, type MalangEngine } from "@/lib/malangEngine";
 import { malangSound } from "@/lib/malangSound";
 import { addSquish } from "@/lib/malangSquish";
 import { malangBgm } from "@/lib/malangBgm";
 import MalangVolume from "@/components/MalangVolume";
-import { useMalangTree } from "@/lib/malangBus";
+import { useMalangTree, type MalangDid } from "@/lib/malangBus";
 import { openDate } from "@/lib/types";
 import {
-  BASE_ACCS, BASE_FRIENDS, DEFAULT_ACC, EMPTY_METRICS, MALANG_ACCS, MALANG_BOTTOM, MALANG_FRIENDS, MALANG_MISSIONS, malangArt, malangName, missionDone, missionFor, nextMission, rewardName, rewardsText,
-  type MalangAcc, type MalangFriend, type MalangMetrics,
+  BASE_ACCS, BASE_FRIENDS, DEFAULT_ACC, EMPTY_METRICS, MALANG_ACCS, MALANG_BOTTOM, MALANG_FRIENDS, MALANG_MISSIONS, malangArt, malangName, missionDone, missionFor, nextMission, rewardName,
+  type MalangAcc, type MalangFriend, type MalangMetrics, type MalangMission, type MalangReward,
 } from "@/lib/malang";
 
 type Size = "small" | "normal" | "big";
 const SIZE_SCALE: Record<Size, number> = { small: 0.75, normal: 1, big: 1.35 };
-type State = { user: string | null; friend: MalangFriend; acc: MalangAcc; metrics: MalangMetrics; friends: MalangFriend[]; accs: MalangAcc[] };
-const GUEST: State = { user: null, friend: "mochi", acc: DEFAULT_ACC, metrics: EMPTY_METRICS, friends: BASE_FRIENDS, accs: BASE_ACCS };
+type State = { user: string | null; friend: MalangFriend; acc: MalangAcc; metrics: MalangMetrics; friends: MalangFriend[]; accs: MalangAcc[]; kakaoLinked: boolean };
+type Action = { label: string; run?: () => void; href?: string };
+/** guide = 다음 할 일·선물 말풍선: 저절로 안 사라지고 ✕ 로 닫아요 */
+type Bubble = { text: string; action?: Action; more?: Action; gifts?: MalangReward[]; then?: string; guide?: boolean };
+const GUEST: State = { user: null, friend: "mochi", acc: DEFAULT_ACC, metrics: EMPTY_METRICS, friends: BASE_FRIENDS, accs: BASE_ACCS, kakaoLinked: true };
 
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 const local = {
@@ -35,8 +38,8 @@ const FUN = [
   "루돌프 코가 빨간 이유는… 비밀이에요", "눈사람 친구가 부러워요, 전 안 녹거든요!", "오늘 기분 어때요? 저는 말랑해요",
   "편지 한 통이면 하루가 따뜻해져요", "제 볼 핑크색 예쁘죠?", "쉿, 지금 산타 할아버지가 보고 계실지도…", "띠용!",
 ];
-// 🧸 설정창·놀이터를 알려 주는 말 (버튼이 달린 말풍선으로 나와요)
-const TIP_SIZE = ["저를 더 크게 보고 싶으면 발밑 🧸에서 크기를 바꿔 봐요!", "너무 크거나 작으면 🧸에서 크기를 고를 수 있어요"];
+// ⚙️ 설정창·놀이터를 알려 주는 말 (버튼이 달린 말풍선으로 나와요)
+const TIP_SIZE = ["저를 더 크게 보고 싶으면 발밑 ⚙️ 설정에서 크기를 바꿔 봐요!", "너무 크거나 작으면 ⚙️ 설정에서 크기를 고를 수 있어요"];
 const TIP_PLAY = ["저를 크~게 마음껏 주무르고 싶으면 말랑 놀이터로 와요!", "말랑 놀이터에 가면 저를 화면 가득 만질 수 있어요 🎮"];
 const STRETCH = ["으아~ 늘어난다!", "띠용!", "쭈욱~", "놓으면 돌아가요~", "어디까지 늘어나나 볼까요?"];
 
@@ -78,6 +81,7 @@ function spot(sel: string) {
 
 export default function MalangDock() {
   const pathname = usePathname() ?? "/";
+  const router = useRouter();
   const tree = useMalangTree();
   const hostRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<MalangEngine | null>(null);
@@ -85,7 +89,8 @@ export default function MalangDock() {
   const [st, setSt] = useState<State>(GUEST);
   const stRef = useRef(st); stRef.current = st;
   const treeRef = useRef(tree); treeRef.current = tree;
-  const [bubble, setBubble] = useState<{ text: string; action?: { label: string; run?: () => void; href?: string } } | null>(null);
+  const [bubble, setBubble] = useState<Bubble | null>(null);
+  const bubbleRef = useRef(bubble); bubbleRef.current = bubble;
   const [line, setLine] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [size, setSize] = useState<Size>("normal");
@@ -104,10 +109,10 @@ export default function MalangDock() {
   const px = Math.round((narrow ? 104 : 150) * SIZE_SCALE[size]);
   const dday = Math.max(0, Math.ceil((openDate().getTime() - Date.now()) / 86400000));
 
-  const show = (b: typeof bubble, sec = 6) => {
+  const show = (b: Bubble | null, sec = 6) => {
     setBubble(b); setLine(null);
     if (timers.current.b) clearTimeout(timers.current.b);
-    if (b) timers.current.b = setTimeout(() => setBubble(null), sec * 1000);
+    if (b && !b.guide) timers.current.b = setTimeout(() => setBubble(null), sec * 1000);
   };
   const say = (text: string, sec = 2.2) => {
     setLine(text);
@@ -115,51 +120,105 @@ export default function MalangDock() {
     timers.current.l = setTimeout(() => setLine(null), sec * 1000);
   };
 
-  // 🧸 크기·놀이터 알려 주기 (번갈아 가며)
+  // 크기·놀이터 알려 주기 (번갈아 가며)
   const tipTurn = useRef(Math.random() < 0.5);
   const showTip = (kind?: "size" | "play") => {
     const k = kind ?? ((tipTurn.current = !tipTurn.current) ? "size" : "play");
-    if (k === "size") show({ text: pick(TIP_SIZE), action: { label: "🧸 크기 바꾸기", run: () => setOpen(true) } }, 7);
+    if (k === "size") show({ text: pick(TIP_SIZE), action: { label: "⚙️ 크기 바꾸기", run: () => setOpen(true) } }, 7);
     else show({ text: pick(TIP_PLAY), action: { label: "🎮 놀이터 가기", href: "/malang" } }, 7);
+  };
+
+  // ── 다음 할 일: 지금 단계에서 딱 하나만, 바로 누를 수 있는 버튼과 함께 ──
+  const actionFor = (m: MalangMission): Action => {
+    const s = stRef.current, t = treeRef.current;
+    if (!s.user || m.id === "signup") return { label: "🎄 가입하기", href: "/signup" };
+    // 트리가 있어야 링크도 보낼 수 있어요
+    if (m.id === "tree" || ((m.id === "share" || m.id === "receive1") && !s.metrics.tree)) return { label: "🎨 트리 꾸미기", href: "/edit" };
+    if (m.id === "write1") return t && !t.isOwner && t.onWrite ? { label: "💌 편지 쓰기", run: () => treeRef.current?.onWrite?.() } : { label: m.todo, href: "/friends" };
+    return { label: m.todo, run: () => { const o = treeRef.current; if (o?.isOwner && o.onShare) o.onShare(); else router.push(`/tree/${s.user}?share=1`); } };
+  };
+  const showGuide = (m: MalangMission | null = nextMission(stRef.current.metrics)) => {
+    if (!m) return false;
+    show({ text: m.hint, action: actionFor(m), guide: true });
+    return true;
+  };
+  /** 화면을 옮겼을 때: 같은 안내는 접속할 때마다 한 번만 (안내가 필요 없는 화면은 건너뛰어요) */
+  const guideOnce = () => {
+    const s = stRef.current, t = treeRef.current, m = nextMission(s.metrics);
+    if (!s.user || !m || tourRef.current !== null) return false;
+    if (/^\/(edit|login|signup|welcome|forgot|account|admin)/.test(location.pathname)) return false;
+    if (t && !t.isOwner && m.id !== "write1") return false; // 남의 트리에선 편지부터 쓰게 둬요
+    try {
+      const k = `malangGuide:${m.id}`;
+      if (sessionStorage.getItem(k)) return false;
+      sessionStorage.setItem(k, "1");
+    } catch { return false; }
+    return showGuide(m);
   };
 
   // 지금 화면에 맞는 말 한마디
   const contextLine = () => {
-    const s = stRef.current, t = treeRef.current, nm = nextMission(s.metrics);
+    const s = stRef.current, t = treeRef.current;
     const pool: string[] = [...ddayLines(dday), ...timeLines()];
     if (!s.user) pool.push("가입하면 저를 데려갈 수 있어요!", "저 말고도 친구가 5명 더 있어요. 궁금하죠?");
     if (t?.isOwner) pool.push(t.letterCount ? `벌써 편지가 ${t.letterCount}통! 인기쟁이네요` : "링크를 보내면 친구들이 편지를 달아 줘요");
     if (t && !t.isOwner) pool.push(`${t.ownerNickname}에게 편지 한 통 어때요?`, "장식에 마우스를 올리면 누가 썼는지 보여요");
     if (pathname === "/edit") pool.push("트리 진짜 예쁘다~", "트리 밑에 선물 상자 놓아 봐요!");
     if (pathname === "/friends") pool.push("친구 트리에 편지 써 주면 엄청 좋아할 거예요");
-    if (s.user && nm) pool.push(nm.hint);
     return pick(pool);
   };
 
   // ── 내 말랑 정보 불러오기 + 새로 열린 것 알려 주기 ──
-  const load = async () => {
+  // did = 방금 한 일 (편지 쓰기·링크 보내기). 선물이 없어도 다음 할 일은 꼭 알려 줘요
+  const load = async (did?: MalangDid) => {
     const d = await fetch("/api/malang", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
-    if (!d || !d.user) { setSt(GUEST); return; }
-    const next: State = { user: d.user, friend: d.friend, acc: d.acc, metrics: d.metrics, friends: d.unlockedFriends, accs: d.unlockedAccs };
+    if (!d) return;
+    if (!d.user) {
+      setSt(GUEST); stRef.current = GUEST;
+      if (did?.kind === "wrote") {
+        engineRef.current?.bounce(0.18);
+        show({ text: `편지를 달았어요! ${did.to}님이 크리스마스에 열어 볼 거예요 💌 이제 내 트리도 만들고 편지 받아 볼까요?`, action: { label: "🎄 내 트리 만들기", href: "/signup" }, guide: true });
+      }
+      return;
+    }
+    const next: State = { user: d.user, friend: d.friend, acc: d.acc, metrics: d.metrics, friends: d.unlockedFriends, accs: d.unlockedAccs, kakaoLinked: d.kakaoLinked !== false };
+    stRef.current = next;
+    // 창(편지·공유)이 열려 있으면 나중에 알려 줘요
+    if (!did && document.querySelector(".modal-bg")) { setSt(next); return; }
     const seenKey = `malangSeen:${d.user}`;
     const seen = local.get<string[] | null>(seenKey, null);
     const doneIds = MALANG_MISSIONS.filter((m) => missionDone(m, next.metrics)).map((m) => "m:" + m.id);
     const now = [...next.friends.map((f) => "f:" + f), ...next.accs.map((a) => "a:" + a), ...doneIds];
+    const nm = nextMission(next.metrics);
+    let told = false;
     if (seen) {
-      // 새로 열린 것들을 한 번에 알려 줘요 (공유하면 친구 3명이 우르르!)
-      const fs = next.friends.filter((f) => !seen.includes("f:" + f)).map(malangName);
-      const as = next.accs.filter((a) => !seen.includes("a:" + a)).map((a) => rewardName({ kind: "acc", id: a }));
+      // 새로 열린 것들을 한 번에 알려 줘요 (공유하면 친구 3명이 우르르!) → 이어서 다음 할 일 버튼
+      const fs = next.friends.filter((f) => !seen.includes("f:" + f)), as = next.accs.filter((a) => !seen.includes("a:" + a));
       const knowsMissions = seen.some((k) => k.startsWith("m:")); // 예전 기록엔 미션이 없어요 → 이미 한 미션으로 축하하지 않게
       const firstLetter = knowsMissions && doneIds.includes("m:receive1") && !seen.includes("m:receive1");
-      const who = fs.length > 1 ? `${fs.join("·")} ${fs.length}명이 한꺼번에 놀러 왔어요!` : fs.length ? `${fs[0]}가 놀러 왔어요!` : "";
-      const what = as.length ? `${as.join(" ")}${who ? "도" : "가"} 열렸어요!` : "";
-      if (who || what) {
+      if (fs.length || as.length) {
+        const names = fs.map(malangName);
+        const who = names.length > 1 ? `${names.length}명이 한꺼번에 놀러 왔어요!` : names.length ? "새 친구가 놀러 왔어요!" : "새 꾸미기가 열렸어요!";
+        const lead = did?.kind === "wrote" ? "편지를 달았어요!" : did?.kind === "shared" ? "링크를 보냈어요!" : "선물이에요!";
         engineRef.current?.bounce(0.18);
-        show({ text: `🎉 ${[who, what].filter(Boolean).join(" ")} 🧸에서 바꿔 볼까요?`, action: { label: "🧸 열어 보기", run: () => setOpen(true) } }, 9);
-      } else if (firstLetter) {
+        show({
+          text: `🎉 ${lead} ${who}`, guide: true,
+          gifts: [...fs.map((id) => ({ kind: "friend" as const, id })), ...as.map((id) => ({ kind: "acc" as const, id }))],
+          then: nm?.hint, action: nm ? actionFor(nm) : undefined,
+          more: { label: "바꿔 보기", run: () => setOpen(true) },
+        });
+        told = true;
+      } else if (firstLetter && !did) {
         engineRef.current?.bounce(0.18);
-        say("🎉 첫 편지가 왔어요! 크리스마스에 열어 봐요 💌", 3.5);
+        show({ text: "🎉 첫 편지가 왔어요! 크리스마스에 열어 봐요 💌", action: nm ? actionFor(nm) : undefined, guide: true });
+        told = true;
       }
+    }
+    if (did && !told) {
+      engineRef.current?.bounce(0.14);
+      if (did.kind === "wrote") show({ text: `편지를 달았어요! ${did.to}님이 크리스마스에 열어 볼 거예요 💌${nm ? ` ${nm.hint}` : ""}`, action: nm ? actionFor(nm) : { label: "💌 다른 친구에게도 쓰기", href: "/friends" }, guide: true });
+      else show({ text: nm && nm.id !== "receive1" ? `링크를 보냈어요! ${nm.hint}` : "링크를 보냈어요! 편지가 오면 제가 알려 줄게요 💌", action: nm && nm.id !== "receive1" ? actionFor(nm) : undefined, guide: true });
+      told = true;
     }
     local.set(seenKey, now);
     setSt(next);
@@ -174,6 +233,8 @@ export default function MalangDock() {
     const onMq = () => setNarrow(mq.matches);
     onMq(); mq.addEventListener("change", onMq);
     const onRefresh = () => void load();
+    const onDid = (e: Event) => void load((e as CustomEvent<MalangDid>).detail);
+    window.addEventListener("malang:did", onDid);
     const onSay = (e: Event) => say(String((e as CustomEvent).detail ?? ""), 2.6);
     window.addEventListener("malang:refresh", onRefresh);
     window.addEventListener("malang:say", onSay);
@@ -185,6 +246,7 @@ export default function MalangDock() {
       unBgm(); window.removeEventListener("pointerdown", resume);
       mq.removeEventListener("change", onMq);
       window.removeEventListener("malang:refresh", onRefresh);
+      window.removeEventListener("malang:did", onDid);
       window.removeEventListener("malang:say", onSay);
       window.removeEventListener("focus", onRefresh);
     };
@@ -196,15 +258,24 @@ export default function MalangDock() {
   useEffect(() => {
     const ref = new URLSearchParams(location.search).get("ref");
     if (ref && /^[a-z0-9_]{3,20}$/.test(ref)) local.set("malangRef", { u: ref, t: Date.now() });
-    void load();
+    const loaded = load();
     setOpen(false);
+    setBubble((b) => (b?.guide ? null : b)); // 앞 화면에서 하던 안내는 접어요
     if (tourRef.current !== null && pathname !== "/edit") { setTour(null); spot(""); }
     if (pathname === "/edit" && !local.get("malangTourDone", false))
       setTimeout(() => { if (location.pathname === "/edit" && document.querySelector("h3")) setTour(0); }, 1500); // 로그인 화면으로 넘어갔으면 시작 안 해요
-    if (firstPage.current) { firstPage.current = false; return; }
-    const r = Math.random();
-    if (r < 0.3) setTimeout(() => say(contextLine(), 3), 700);
-    else if (r < 0.4 && tourRef.current === null) setTimeout(() => { if (tourRef.current === null) showTip(); }, 900);
+    // 접속하고 첫 화면은 아래 '첫 인사'가 맡아요 (새로고침이면 인사를 이미 했으니 안내를 이어 가요)
+    let greeted = false;
+    try { greeted = !!sessionStorage.getItem("malangHello"); } catch { /* 괜찮아요 */ }
+    if (firstPage.current) { firstPage.current = false; if (!greeted) return; }
+    // 다음 할 일이 있으면 그것부터, 없으면 가끔 한마디
+    const here = pathname, r = Math.random();
+    void loaded.then(() => setTimeout(() => {
+      if (location.pathname !== here || bubbleRef.current?.guide || tourRef.current !== null || document.querySelector(".modal-bg")) return;
+      if (guideOnce()) return;
+      if (r < 0.3) say(contextLine(), 3);
+      else if (r < 0.4) showTip();
+    }, 700));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
@@ -229,7 +300,10 @@ export default function MalangDock() {
           if (!local.get("malangTipStretch", false)) { local.set("malangTipStretch", true); showTip("size"); }
           return;
         }
+        // 다음 할 일 말풍선이 떠 있으면 가리지 않아요
+        if (bubbleRef.current?.guide) return;
         const r = Math.random();
+        if (stRef.current.user && r < 0.2 && showGuide()) return;
         if (r < 0.45) say(pick(FUN));
         else if (r < 0.75) say(contextLine(), 3);
         else if (r < 0.9) showTip();
@@ -246,11 +320,14 @@ export default function MalangDock() {
         sessionStorage.setItem("malangHello", "1");
         hello = setTimeout(() => {
           const st0 = stRef.current, t = treeRef.current;
-          if (!st0.user) show({ text: "안녕! 저는 말랑산타예요. 꾹 눌러 보세요! 가입하면 저를 데려갈 수 있어요", action: { label: "🎄 가입하기", href: "/signup" } }, 9);
-          else if (t && !t.isOwner) show({ text: `${t.ownerNickname}의 트리에 왔어요! 🎄`, action: t.onWrite && { label: "💌 편지 쓰기", run: t.onWrite } }, 8);
-          else if (t?.isOwner && !t.letterCount) show({ text: "아직 편지가 없어요. 친구들에게 링크를 보내볼까요?", action: t.onShare && { label: "🔗 링크 보내기", run: t.onShare } }, 8);
+          if (bubbleRef.current?.guide || tourRef.current !== null || document.querySelector(".modal-bg")) return;
+          if (!st0.user && t && !t.isOwner) show({ text: `안녕! 여기는 ${t.ownerNickname}님의 트리예요 🎄 편지를 써서 장식으로 달아 주세요!`, action: { label: "💌 편지 쓰기", run: () => treeRef.current?.onWrite?.() }, guide: true });
+          else if (!st0.user && !/^\/(login|signup|welcome|forgot)/.test(location.pathname)) show({ text: "안녕! 저는 말랑산타예요. 꾹 눌러 보세요! 가입하면 저를 데려갈 수 있어요", action: { label: "🎄 가입하기", href: "/signup" } }, 9);
+          else if (t && !t.isOwner) show({ text: `${t.ownerNickname}님의 트리에 왔어요! 🎄`, action: { label: "💌 편지 쓰기", run: () => treeRef.current?.onWrite?.() } }, 8);
+          else if (guideOnce()) return;
+          else if (st0.user && !st0.kakaoLinked && !/^\/(account|edit|forgot)/.test(location.pathname)) show({ text: "카카오를 연결해 두면 비밀번호를 잊어도 걱정 없어요!", action: { label: "💬 카카오 연결하기", href: "/account" }, guide: true });
           else say(contextLine(), 3);
-        }, 1000);
+        }, 1400);
       }
     } catch { /* 저장이 안 되면 인사는 건너뛰어요 */ }
     return () => { if (hello) clearTimeout(hello); engine.destroy(); engineRef.current = null; };
@@ -291,7 +368,7 @@ export default function MalangDock() {
   if (hidden)
     return (
       <div className={`${dockClass} hidden`}>
-        <button className="malang-gear" onClick={() => { setHidden(false); local.set("malangHidden", false); }} aria-label="말랑이 다시 보이기" title="말랑이 다시 보이기">🧸</button>
+        <button className="malang-gear" onClick={() => { setHidden(false); local.set("malangHidden", false); }} aria-label="말랑이 다시 보이기" title="말랑이 다시 보이기">🧸 말랑이 부르기</button>
       </div>
     );
 
@@ -299,14 +376,18 @@ export default function MalangDock() {
   const text = line ?? tourText ?? bubble?.text ?? null;
   const tail = Math.round(px * 0.5 - 4); // 말풍선 오른쪽 끝에서 말랑이 머리 가운데까지
   const name = malangName(st.friend);
-  const missionOf = missionFor;
-  const progress = (m: (typeof MALANG_MISSIONS)[number]) => `${Math.min(st.metrics[m.metric], m.goal)}/${m.goal}`;
+  // 잠긴 친구·꾸미기를 누르면: 설정을 닫고 말랑이가 여는 방법을 알려 줘요
+  const explainLock = (kind: "friend" | "acc", id: string) => {
+    const m = st.user ? missionFor(kind, id) : MALANG_MISSIONS[0];
+    malangSound.ui(); setOpen(false);
+    if (m) show({ text: st.user ? m.hint : "가입하면 저를 데려가고 다른 친구들도 만날 수 있어요!", action: actionFor(m), guide: true });
+  };
 
   return (
     <div className={dockClass} style={{ width: Math.round(px * 2.3), height: Math.round(px * 2.1) }}>
       <div ref={hostRef} className="malang-stage" aria-label={`${name} (꾹 누르거나 잡아당겨 보세요)`} />
       {text && (
-        <div className={`santa-say ${line ? "line" : ""}`} role="status"
+        <div className={`santa-say ${line ? "line" : !tourText && bubble?.guide ? "guide" : ""}`} role="status"
           style={{ bottom: head + 10, minWidth: tail + 34, ["--tail" as string]: `${tail - 7}px` }}>
           <span>{text}</span>
           {!line && tourText && (
@@ -317,16 +398,33 @@ export default function MalangDock() {
               {tour! < TOUR.length - 1 && <button className="btn small ghost dark" onClick={endTour}>그만 볼래요</button>}
             </div>
           )}
-          {!line && !tourText && bubble?.action && (bubble.action.href
-            ? <Link className="btn small" href={bubble.action.href} onClick={() => setBubble(null)}>{bubble.action.label}</Link>
-            : <button className="btn small" onClick={() => { bubble.action!.run?.(); setBubble(null); }}>{bubble.action.label}</button>)}
+          {!line && !tourText && !!bubble?.gifts?.length && (
+            <div className="say-gifts">
+              {bubble.gifts.map((g) => (
+                <span key={g.kind + g.id}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={g.kind === "friend" ? malangArt(g.id, "plain") : malangArt("mochi", g.id)} alt="" />
+                  {g.kind === "friend" ? rewardName(g) : rewardName(g).replace(/^\S+\s/, "")}
+                </span>
+              ))}
+            </div>
+          )}
+          {!line && !tourText && bubble?.then && <span className="say-then">{bubble.then}</span>}
+          {!line && !tourText && (bubble?.action || bubble?.more) && (
+            <div className="say-row">
+              {[bubble.action, bubble.more].map((a, i) => a && (a.href
+                ? <Link key={a.label} className={`btn small ${i ? "ghost dark" : ""}`} href={a.href} onClick={() => setBubble(null)}>{a.label}</Link>
+                : <button key={a.label} className={`btn small ${i ? "ghost dark" : ""}`} onClick={() => { setBubble(null); a.run?.(); }}>{a.label}</button>))}
+            </div>
+          )}
+          {!line && !tourText && bubble?.guide && <button className="say-x" onClick={() => setBubble(null)} aria-label="안내 닫기">✕</button>}
         </div>
       )}
-      <button className="malang-gear" onClick={() => { setOpen((o) => !o); malangSound.ui(); }} aria-expanded={open} aria-label={`${name} 설정`} title="말랑이 설정">🧸</button>
+      <button className="malang-gear" onClick={() => { setOpen((o) => !o); malangSound.ui(); }} aria-expanded={open} title="설정 (말랑이·소리·크기)">⚙️ 설정</button>
 
       {open && (
-        <div className="malang-panel" role="dialog" aria-label={`${name} 설정`}>
-          <div className="mp-head"><b>🧸 {st.user ? `내 말랑이 · ${name}` : name}</b><button className="mp-x" onClick={() => setOpen(false)} aria-label="닫기">✕</button></div>
+        <div className="malang-panel" role="dialog" aria-label="설정">
+          <div className="mp-head"><b>⚙️ 설정</b><button className="mp-x" onClick={() => setOpen(false)} aria-label="닫기">✕</button></div>
 
           {!st.user && (
             <div className="mp-guest">
@@ -335,13 +433,14 @@ export default function MalangDock() {
             </div>
           )}
 
-          <div className="mp-label">친구</div>
+          <div className="mp-label">말랑이 친구 <span className="mp-sub">· {name}</span></div>
           <div className="mp-friends">
             {MALANG_FRIENDS.map((f) => {
-              const unlocked = st.friends.includes(f.id), m = missionOf("friend", f.id);
+              const unlocked = st.friends.includes(f.id), m = missionFor("friend", f.id);
               return (
                 <button key={f.id} className={`mp-friend ${st.friend === f.id ? "on" : ""} ${unlocked ? "" : "locked"}`} aria-pressed={st.friend === f.id}
-                  disabled={!st.user || !unlocked} onClick={() => choose({ friend: f.id })}
+                  onClick={() => (st.user && unlocked ? choose({ friend: f.id }) : explainLock("friend", f.id))}
+                  aria-label={unlocked ? f.name : `${f.name} (잠김: ${m?.title ?? ""})`}
                   title={unlocked ? f.name : `🔒 ${m?.title ?? ""}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={malangArt(f.id, "plain")} alt={f.name} />
@@ -353,18 +452,18 @@ export default function MalangDock() {
           <div className="mp-label">꾸미기</div>
           <div className="mp-chips">
             {MALANG_ACCS.map((a) => {
-              const unlocked = st.accs.includes(a.id), m = missionOf("acc", a.id);
+              const unlocked = st.accs.includes(a.id), m = missionFor("acc", a.id);
               return (
                 <button key={a.id} className={`mp-chip ${st.acc === a.id ? "on" : ""} ${unlocked ? "" : "locked"}`} aria-pressed={st.acc === a.id}
-                  disabled={!st.user || !unlocked} onClick={() => choose({ acc: a.id })} title={unlocked ? a.name : `🔒 ${m?.title ?? ""}`}>
+                  onClick={() => (st.user && unlocked ? choose({ acc: a.id }) : explainLock("acc", a.id))} title={unlocked ? a.name : `🔒 ${m?.title ?? ""}`}>
                   {unlocked ? a.name : `🔒 ${a.name.replace(/^\S+\s/, "")}`}
                 </button>
               );
             })}
           </div>
-          {msg && <div className="mp-note" role="status">{msg}</div>}
+          {(msg || st.friends.length < MALANG_FRIENDS.length) && <div className="mp-note" role="status">{msg || "🔒 를 누르면 만나는 방법을 알려 줘요"}</div>}
 
-          <div className="mp-label">세부 설정 <span className="mp-sub">· 이 기기에만 저장돼요</span></div>
+          <div className="mp-label">소리와 크기 <span className="mp-sub">· 이 기기에만 저장돼요</span></div>
           <div className="mp-set">
             <div className="mp-row">
               <span className="mp-row-k">효과음</span>
@@ -398,37 +497,12 @@ export default function MalangDock() {
               </div>
             </div>
           </div>
-          {st.user && (
-            <>
-              <div className="mp-label">미션 ({MALANG_MISSIONS.filter((m) => missionDone(m, st.metrics)).length}/{MALANG_MISSIONS.length})</div>
-              <ul className="mp-missions">
-                {MALANG_MISSIONS.map((m) => {
-                  const done = missionDone(m, st.metrics), isNext = !done && nextMission(st.metrics)?.id === m.id;
-                  return (
-                    <li key={m.id} className={done ? "done" : isNext ? "next" : ""}>
-                      <div className="mp-m-head">
-                        <span aria-hidden>{done ? "✅" : "⬜"}</span>
-                        <b>{m.title}</b>
-                        {m.goal > 1 && !done && <span className="mp-m-prog">{progress(m)}</span>}
-                        {isNext && <span className="mp-m-tag">다음!</span>}
-                      </div>
-                      {/* 보상은 그림으로 — 친구는 얼굴, 꾸미기는 말랑산타가 써 본 모습 */}
-                      <div className="mp-m-rewards" aria-label={`보상: ${rewardsText(m.rewards) || "축하"}`}>
-                        {m.rewards.map((r) => (
-                          <span key={r.kind + r.id} className="mp-rw" title={rewardName(r)}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={r.kind === "friend" ? malangArt(r.id, "plain") : malangArt("mochi", r.id)} alt="" />
-                            <span>{rewardName(r).replace(/^\S+\s/, "")}</span>
-                          </span>
-                        ))}
-                        {!m.rewards.length && <span className="mp-rw text">🎉 축하 말풍선</span>}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
+          <div className="mp-label">계정</div>
+          <div className="mp-chips">
+            {st.user
+              ? <Link className="mp-chip" href="/account">🔑 카카오 · 비밀번호</Link>
+              : <><Link className="mp-chip" href="/login">로그인</Link><Link className="mp-chip" href="/forgot">비밀번호 찾기</Link></>}
+          </div>
 
           <Link className="btn mp-play" href="/malang" onClick={() => setOpen(false)}>🎮 말랑 놀이터에서 크게 만지기</Link>
         </div>

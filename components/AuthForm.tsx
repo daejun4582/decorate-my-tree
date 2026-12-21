@@ -2,11 +2,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import KakaoButton, { KAKAO_MSG } from "@/components/KakaoButton";
 
-export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
+/** 친구 링크로 들어왔으면(말랑 비서가 기억해 둔 ?ref=) 가입할 때 같이 보내요 → 누가 데려왔는지 기록 */
+export function malangRef(): string | undefined {
+  try { const r = JSON.parse(localStorage.getItem("malangRef") ?? "null"); if (r && Date.now() - r.t < 7 * 864e5) return r.u; } catch { /* 없음 */ }
+}
+
+export default function AuthForm({ mode, kakao, notice }: { mode: "login" | "signup"; kakao: boolean; notice?: string }) {
   const router = useRouter();
   const [form, setForm] = useState({ username: "", nickname: "", password: "" });
-  const [error, setError] = useState("");
+  const [error, setError] = useState(KAKAO_MSG[notice ?? ""] ?? "");
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
@@ -15,10 +21,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
     e.preventDefault();
     setBusy(true);
     setError("");
-    // 친구 링크로 들어왔으면(말랑 비서가 기억해 둔 ?ref=) 가입할 때 같이 보내요 → 데려온 친구의 미션
-    let ref: string | undefined;
-    try { const r = JSON.parse(localStorage.getItem("malangRef") ?? "null"); if (r && Date.now() - r.t < 7 * 864e5) ref = r.u; } catch { /* 없음 */ }
-    const res = await fetch(`/api/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, ...(signup ? { ref } : {}) }) });
+    const res = await fetch(`/api/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, ...(signup ? { ref: malangRef() } : {}) }) });
     const data = await res.json();
     setBusy(false);
     if (!res.ok) return setError(data.error ?? "문제가 생겼어요.");
@@ -31,8 +34,10 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
       <form className="card" onSubmit={submit}>
         <h1>{signup ? "🎄 회원가입" : "🎅 로그인"}</h1>
         <p className="sub">{signup ? "가입하면 바로 트리를 꾸밀 수 있어요!" : "다시 만나서 반가워요"}</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        {kakao && <><KakaoButton /><div className="or">{signup ? "또는 아이디로 가입" : "또는 아이디로 로그인"}</div></>}
         <label className="field">
-          <span>아이디 (영어 소문자, 숫자) — 트리 주소가 돼요</span>
+          <span>아이디 (영어 소문자, 숫자){signup && " — 트리 주소가 돼요"}</span>
           <input className="input" value={form.username} onChange={set("username")} autoComplete="username" autoCapitalize="none" placeholder="minsu_2026" required />
         </label>
         {signup && (
@@ -42,13 +47,12 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </label>
         )}
         <label className="field">
-          <span>비밀번호 (4자 이상)</span>
+          <span>비밀번호{signup && " (4자 이상)"}</span>
           <input className="input" type="password" value={form.password} onChange={set("password")} autoComplete={signup ? "new-password" : "current-password"} required />
         </label>
-        {error && <p className="error">{error}</p>}
         <button className="btn block" disabled={busy}>{busy ? "잠깐만요..." : signup ? "가입하고 트리 꾸미기" : "로그인"}</button>
         <p className="foot">
-          {signup ? <>이미 계정이 있나요? <Link href="/login">로그인</Link></> : <>처음이에요? <Link href="/signup">회원가입</Link></>}
+          {signup ? <>이미 계정이 있나요? <Link href="/login">로그인</Link></> : <><Link href="/forgot">비밀번호를 잊었어요</Link> · <Link href="/signup">회원가입</Link></>}
         </p>
       </form>
     </main>

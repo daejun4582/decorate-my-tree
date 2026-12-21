@@ -45,7 +45,7 @@ export default function ShareSheet({ url, title, text, onClose, onShared, onToas
     <div className="modal-bg" onClick={onClose}>
       <div className="modal share-sheet" role="dialog" aria-label="내 트리 링크 보내기" onClick={(e) => e.stopPropagation()}>
         <h2>💌 내 트리 링크 보내기</h2>
-        <p className="note">친구가 링크로 들어와서 편지를 달아 줘요. 내 링크로 친구가 가입하면 말랑 미션도 채워져요!</p>
+        <p className="note">친구가 링크로 들어와서 편지를 달아 줘요. 링크를 처음 보내면 말랑 친구 3명도 놀러 와요!</p>
         <div className="share-grid">
           <button className="share-btn kakao" onClick={kakao}><span>💬</span>{canNative ? "카톡·다른 앱으로" : "카톡에 붙여넣기"}</button>
           <button className="share-btn" onClick={sms}><span>✉️</span>문자로</button>
