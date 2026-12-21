@@ -141,6 +141,7 @@ export default function Home() {
         <div className="ld-snow" aria-hidden />
         <h2>{left === 0 ? "올해의 트리를 구경해 봐요" : "지금 만들면 크리스마스에 열 수 있어요"}</h2>
         {cta}
+        <p className="ld-legal"><Link href="/privacy">개인정보 안내</Link></p>
       </section>
     </main>
   );

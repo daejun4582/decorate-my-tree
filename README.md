@@ -76,6 +76,7 @@ http://localhost:3000 — `DATABASE_URL` 이 없으면 데이터가 `.data/` 폴
    |---|---|
    | `SESSION_SECRET` | **필수.** 32자 이상 랜덤 문자열 (`openssl rand -hex 32`). Production·Preview 둘 다 |
    | `LETTER_OPEN_DATE` | (선택) 편지 열람일. 테스트할 땐 지난 날짜 예: `2026-11-01T00:00:00+09:00` |
+   | `CONTACT` | (선택) `/privacy` 개인정보 안내에 보여 줄 문의 주소 |
 4. Redeploy
 
 ## 💬 카카오 로그인과 비밀번호 찾기

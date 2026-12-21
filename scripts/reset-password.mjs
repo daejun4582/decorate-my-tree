@@ -52,7 +52,7 @@ if (envFile === "--local") {
   const file = path.join(process.cwd(), ".data", "users", `${username}.json`);
   if (!existsSync(file)) { console.error(`로컬에 ${username} 회원이 없어요.`); process.exit(1); }
   const u = JSON.parse(readFileSync(file, "utf8"));
-  writeFileSync(file, JSON.stringify({ ...u, salt, hash }, null, 2));
+  writeFileSync(file, JSON.stringify({ ...u, salt, hash, pwChangedAt: new Date().toISOString() }, null, 2));
   console.log(`✓ 로컬 ${username}(${u.nickname}) 비밀번호를 바꿨어요.`);
   process.exit(0);
 }
@@ -66,6 +66,7 @@ const DB_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 if (!DB_URL) { console.error("DATABASE_URL 이 없어요 (vercel env pull 로 받은 파일인지 확인해 주세요)"); process.exit(1); }
 
 const sql = neon(DB_URL);
-const rows = await sql`UPDATE users SET salt = ${salt}, hash = ${hash} WHERE username = ${username} RETURNING nickname`;
+// pw_changed_at: 이보다 먼저 한 로그인은 모두 풀려요 (lib/auth.ts)
+const rows = await sql`UPDATE users SET salt = ${salt}, hash = ${hash}, pw_changed_at = now() WHERE username = ${username} RETURNING nickname`;
 if (!rows.length) { console.error(`${username} 회원이 없어요. 바꾸지 않았어요.`); process.exit(1); }
 console.log(`✓ ${username}(${rows[0].nickname}) 비밀번호를 바꿨어요. 이제 새 비밀번호로 로그인할 수 있어요.`);

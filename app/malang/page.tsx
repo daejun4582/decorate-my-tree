@@ -96,8 +96,8 @@ export default function MalangPlayground() {
 
   const applyToMe = async () => {
     setMsg("저장 중…");
-    const r = await fetch("/api/malang", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ friend, acc }) }).catch(() => null);
-    setMsg(r?.ok ? `이제 ${malangName(friend)}가 어디서나 따라다녀요 ✓` : "저장하지 못했어요. 다시 해 볼까요?");
+    const r = await fetch("/api/malang", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ friend: showF, acc: showA }) }).catch(() => null);
+    setMsg(r?.ok ? `이제 ${malangName(showF)}가 어디서나 따라다녀요 ✓` : "저장하지 못했어요. 다시 해 볼까요?");
     window.dispatchEvent(new Event("malang:refresh"));
   };
   // 주소로 잠긴 친구를 열려고 하면 열린 것으로
@@ -123,7 +123,7 @@ export default function MalangPlayground() {
       <div className="mpl-body">
         <div className="mpl-stage" style={{ background: BGS[bg].css }}>
           {night && <div className="mpl-snow" aria-hidden />}
-          <div ref={hostRef} className="mpl-host" aria-label={`${malangName(friend)} (꾹 누르고, 쭉 늘리고, 옆으로 밀어 보세요)`} />
+          <div ref={hostRef} className="mpl-host" aria-label={`${malangName(showF)} (꾹 누르고, 쭉 늘리고, 옆으로 밀어 보세요)`} />
           {line && <div className="mpl-say" role="status">{line}</div>}
           <div className="mpl-tip">꾹 누르고 · 쭉 늘리고 · 옆으로 밀어 보세요</div>
         </div>
@@ -133,7 +133,7 @@ export default function MalangPlayground() {
             <h2>친구</h2>
             <div className="mpl-friends">
               {MALANG_FRIENDS.map((f) => (
-                <button key={f.id} className={`mpl-friend ${friend === f.id ? "on" : ""} ${okFriends.includes(f.id) ? "" : "locked"}`} aria-pressed={friend === f.id}
+                <button key={f.id} className={`mpl-friend ${showF === f.id ? "on" : ""} ${okFriends.includes(f.id) ? "" : "locked"}`} aria-pressed={showF === f.id}
                   title={okFriends.includes(f.id) ? f.name : lockTitle("friend", f.id)} onClick={() => { malangSound.ui(); if (okFriends.includes(f.id)) setFriend(f.id); else explainLock("friend", f.id); }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={malangArt(f.id, "plain")} alt="" />
@@ -147,7 +147,7 @@ export default function MalangPlayground() {
             <h2>꾸미기</h2>
             <div className="mpl-accs">
               {MALANG_ACCS.map((a) => (
-                <button key={a.id} className={`mpl-acc ${acc === a.id ? "on" : ""} ${okAccs.includes(a.id) ? "" : "locked"}`} aria-pressed={acc === a.id}
+                <button key={a.id} className={`mpl-acc ${showA === a.id ? "on" : ""} ${okAccs.includes(a.id) ? "" : "locked"}`} aria-pressed={showA === a.id}
                   title={okAccs.includes(a.id) ? a.name : lockTitle("acc", a.id)} onClick={() => { malangSound.ui(); if (okAccs.includes(a.id)) setAcc(a.id); else explainLock("acc", a.id); }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={malangArt(showF, a.id)} alt="" />

@@ -46,6 +46,7 @@ export default function WelcomeForm({ nickname }: { nickname: string }) {
         )}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn block" disabled={busy}>{busy ? "잠깐만요..." : old ? "연결하고 로그인" : "트리 꾸미러 가기"}</button>
+        {!old && <p className="foot">가입하면 <a href="/privacy" target="_blank">개인정보 안내</a>에 적힌 정보가 저장돼요.</p>}
         <p className="foot">
           <button type="button" className="linkish" style={{ margin: 0 }} onClick={() => { setOld(!old); setError(""); }}>{old ? "← 처음이에요" : "예전에 만든 아이디가 있어요"}</button>
         </p>

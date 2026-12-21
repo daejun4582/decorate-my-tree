@@ -22,10 +22,10 @@ export default function AuthForm({ mode, kakao, notice }: { mode: "login" | "sig
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, ...(signup ? { ref: malangRef() } : {}) }) });
-    const data = await res.json();
+    const res = await fetch(`/api/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, ...(signup ? { ref: malangRef() } : {}) }) }).catch(() => null);
+    const data = (await res?.json().catch(() => null)) ?? {};
     setBusy(false);
-    if (!res.ok) return setError(data.error ?? "문제가 생겼어요.");
+    if (!res?.ok) return setError(data.error ?? "연결이 잘 안 돼요. 다시 해 주세요.");
     router.push(data.next);
     router.refresh();
   }
@@ -53,6 +53,7 @@ export default function AuthForm({ mode, kakao, notice }: { mode: "login" | "sig
           <input className="input" type="password" value={form.password} onChange={set("password")} autoComplete={signup ? "new-password" : "current-password"} required />
         </label>
         <button className="btn block" disabled={busy}>{busy ? "잠깐만요..." : signup ? "가입하고 트리 꾸미기" : "로그인"}</button>
+        {signup && <p className="foot">가입하면 <Link href="/privacy">개인정보 안내</Link>에 적힌 정보가 저장돼요.</p>}
         <p className="foot">
           {signup ? <>이미 계정이 있나요? <Link href="/login">로그인</Link></> : <><Link href="/forgot">비밀번호를 잊었어요</Link> · <Link href="/signup">회원가입</Link></>}
         </p>

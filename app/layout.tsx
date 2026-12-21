@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   title: "메리 트리스마스 · 내 트리를 꾸며조!",
   description: "말랑산타와 함께하는 메리 트리스마스 — 나만의 3D 크리스마스 트리를 만들고, 친구들에게 편지를 받아보세요 🎄",
 };
-export const viewport: Viewport = { themeColor: "#2a1f2e", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#232463", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

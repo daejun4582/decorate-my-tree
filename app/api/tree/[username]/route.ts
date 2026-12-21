@@ -20,8 +20,14 @@ export async function GET(_: Request, { params }: { params: Promise<{ username: 
   const tree = sanitizeTree(savedTree ?? DEFAULT_TREE);
   const opens = openDate();
   // 편지 내용은 트리 주인만, 크리스마스 당일부터 볼 수 있어요
-  const canRead = isOwner && Date.now() >= opens.getTime();
-  const letters = rawLetters.map((l) => ({ ...l, ornament: ornamentOf(l), memo: canRead ? l.memo : undefined }));
+  const now = Date.now(), canRead = isOwner && now >= opens.getTime();
+  const hideNames = !isOwner && tree.hideCount; // 숨기기를 켜면 누가 썼는지도 안 보내요
+  const letters = rawLetters.map((l) => ({
+    id: l.id, paper: l.paper, size: l.size, createdAt: l.createdAt, ornament: ornamentOf(l),
+    from: hideNames ? "" : l.from,
+    // 편지마다 열리는 날이 따로 있어요 (작년에 받은 편지는 계속 읽을 수 있게)
+    memo: isOwner && now >= openDate(new Date(l.createdAt)).getTime() ? l.memo : undefined,
+  }));
 
   return NextResponse.json({
     owner: { username: user.username, nickname: user.nickname, hasTree: user.hasTree },

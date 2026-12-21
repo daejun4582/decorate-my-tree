@@ -2,7 +2,7 @@
 // 운영자 = 환경 변수 ADMIN_USERS 에 적힌 아이디로 로그인한 사람만
 // (비밀번호는 scrypt 해시라 원래 것은 알 수 없어요. 새로 정하는 것만 돼요. 트리·편지는 그대로)
 import { NextResponse } from "next/server";
-import { currentUsername, hashPassword, isAdmin, passwordProblem, USERNAME_RE } from "@/lib/auth";
+import { currentUsername, hashPassword, isAdmin, passwordProblem, setSession, USERNAME_RE } from "@/lib/auth";
 import { setUserPassword } from "@/lib/db";
 import { allow, clientIp } from "@/lib/rate-limit";
 
@@ -24,6 +24,7 @@ export async function POST(req: Request) {
   const { salt, hash } = hashPassword(password);
   const nickname = await setUserPassword(username, salt, hash);
   if (!nickname) return NextResponse.json({ error: `${username} 회원이 없어요.` }, { status: 404 });
+  if (username === me) await setSession(username); // 내 비밀번호면 지금 로그인은 그대로
   console.log(`[admin] ${me} 가 ${username} 비밀번호를 재설정했어요`);
   return NextResponse.json({ ok: true, username, nickname });
 }

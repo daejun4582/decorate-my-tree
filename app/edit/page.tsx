@@ -1,14 +1,15 @@
 "use client";
 // 트리 꾸미기 화면 — 회원가입 후 첫 로그인 때 여기로 와요
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import TreeScene, { type Tool } from "@/components/TreeScene";
 import { QuestSteps } from "@/components/MalangQuest";
 import ModelThumb from "@/components/ModelThumb";
 import { ASSETS, HAS_KAYKIT, PASTEL_TREE_KEY, TREE_MODELS, canToggleStar, usesOwnStar, type Category } from "@/lib/assets";
 import { PASTEL_PALETTES, resolvePalette } from "@/lib/pastelTree";
 import { ROOM_THEMES, getTheme } from "@/lib/themes";
-import { DEFAULT_TREE, toAbsoluteDecorations, type Decoration, type TreeConfig } from "@/lib/types";
+import { DEFAULT_TREE, sanitizeTree, toAbsoluteDecorations, type Decoration, type TreeConfig } from "@/lib/types";
 
 // 트리 색은 KayKit 원래 색에 곱해져요 (흰색 = 원래 색)
 const PRESETS: { name: string; patch: Partial<TreeConfig> }[] = [
@@ -29,6 +30,14 @@ const TABS: { id: Category; label: string }[] = [
   { id: "room", label: "🛋️ 방 꾸미기" },
 ];
 
+/** 저장 안 한 꾸미기. 그 사이 다른 기기에서 저장해서 바탕이 달라졌으면 쓰지 않아요 */
+function readTreeDraft(key: string, base: string): TreeConfig | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(key) ?? "null");
+    return d?.base === base && Array.isArray(d.tree?.decorations) ? sanitizeTree(d.tree) : null;
+  } catch { return null; }
+}
+
 export default function EditPage() {
   const router = useRouter();
   const [tree, setTree] = useState<TreeConfig | null>(null);
@@ -47,18 +56,39 @@ export default function EditPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [history, setHistory] = useState<TreeConfig[]>([]);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<{ text: string; login?: boolean } | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // 저장 안 한 꾸미기는 이 브라우저에 남겨 둬요 → 뒤로 가거나 창을 닫아도 이어서 할 수 있어요
+  const base = useRef(""); // 서버에 저장돼 있는 모습
+  const [restored, setRestored] = useState(false);
+  const draftKey = me ? `treeDraft:${me.username}` : "";
 
   useEffect(() => {
     (async () => {
+      setLoadFailed(false);
       const m = await fetch("/api/me").then((r) => r.json());
       if (!m.user) return router.replace("/login");
       setMe(m.user);
-      const t = await fetch("/api/tree").then((r) => r.json());
+      const res = await fetch("/api/tree");
+      if (res.status === 401) return router.replace("/login");
+      const t = await res.json();
       // 예전 방식으로 저장된 소품 위치는 실제 자리로 바꿔서 시작 (저장하면 새 방식으로 저장돼요)
       const loaded = toAbsoluteDecorations(t.tree);
-      setTree(loaded.title === DEFAULT_TREE.title && !m.user.hasTree ? { ...loaded, title: `${m.user.nickname}의 트리` } : loaded);
-    })();
+      const start = loaded.title === DEFAULT_TREE.title && !m.user.hasTree ? { ...loaded, title: `${m.user.nickname}의 트리` } : loaded;
+      base.current = JSON.stringify(start);
+      const d = readTreeDraft(`treeDraft:${m.user.username}`, base.current);
+      setRestored(!!d);
+      setTree(d ?? start);
+    })().catch(() => setLoadFailed(true));
   }, [router]);
+
+  useEffect(() => {
+    if (!tree || !draftKey) return;
+    try {
+      if (JSON.stringify(tree) === base.current) localStorage.removeItem(draftKey);
+      else localStorage.setItem(draftKey, JSON.stringify({ base: base.current, tree }));
+    } catch { /* 저장이 막힌 브라우저 */ }
+  }, [tree, draftKey]);
 
   // Q / E 키로 15°씩 돌리기 (놓을 소품, 또는 고른 소품)
   useEffect(() => {
@@ -75,6 +105,15 @@ export default function EditPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [mode, selectedId]);
 
+  if (loadFailed)
+    return (
+      <main className="center" style={{ textAlign: "center" }}>
+        <div>
+          <h1 style={{ fontSize: 28, marginBottom: 12 }}>트리를 불러오지 못했어요</h1>
+          <button className="btn" onClick={() => location.reload()}>다시 불러오기</button>
+        </div>
+      </main>
+    );
   if (!tree || !me) return <main className="center">트리 불러오는 중... 🎄</main>;
 
   const update = (patch: Partial<TreeConfig>) => {
@@ -100,11 +139,15 @@ export default function EditPage() {
   const isPastel = tree.treeModel === PASTEL_TREE_KEY;
 
   async function save() {
-    setSaving(true);
-    const res = await fetch("/api/tree", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tree) });
+    setSaving(true); setSaveError(null);
+    const res = await fetch("/api/tree", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tree) }).catch(() => null);
     setSaving(false);
-    if (res.ok) router.push(`/tree/${me!.username}`);
-    else alert("저장에 실패했어요. 다시 시도해주세요.");
+    if (res?.ok) {
+      try { localStorage.removeItem(draftKey); } catch { /* 괜찮아요 */ }
+      return router.push(`/tree/${me!.username}`);
+    }
+    if (res?.status === 401) return setSaveError({ text: "로그인이 풀렸어요. 다시 로그인하고 꾸미기로 오면 지금 모습 그대로 이어져요.", login: true });
+    setSaveError({ text: "저장하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요. 꾸민 건 그대로 있어요." });
   }
 
   const tool: Tool =
@@ -131,8 +174,9 @@ export default function EditPage() {
           {mode === "erase"
             ? "🧽 지울 소품을 눌러요"
             : mode === "select"
-              ? selected ? "✋ 바닥을 누르면 그 자리로 옮겨요 · Q/E 로 돌리기" : "✋ 바꾸고 싶은 소품을 눌러요"
-              : `👆 바닥을 눌러 '${ASSETS[assetType]?.label}' 놓기 · Q/E 로 방향 돌리기`}
+              ? selected ? "✋ 바닥을 누르면 그 자리로 옮겨요" : "✋ 바꾸고 싶은 소품을 눌러요"
+              : `👆 바닥을 눌러 '${ASSETS[assetType]?.label}' 놓기`}
+          {(mode === "place" || (mode === "select" && selected)) && <span className="only-mouse"> · Q/E 로 돌리기</span>}
         </div>
       </div>
 
@@ -140,6 +184,13 @@ export default function EditPage() {
         <h2>{me.hasTree ? "🎨 트리 다시 꾸미기" : `🎉 ${me.nickname}, 환영해요!`}</h2>
         {!me.hasTree && <QuestSteps done={1} />}
         <p className="sub">{me.hasTree ? "바꾸고 싶은 곳을 고쳐보세요." : "마음대로 꾸미고 맨 아래에서 저장하면 미션 완료!"}</p>
+
+        {restored && (
+          <p className="draft-note">
+            저장 안 한 꾸미기를 불러왔어요
+            <button type="button" className="linkish" onClick={() => { setTree(JSON.parse(base.current)); setHistory([]); setSelectedId(null); setRestored(false); }}>버리기</button>
+          </p>
+        )}
 
         <section>
           <label className="field">
@@ -303,7 +354,7 @@ export default function EditPage() {
           </div>
           <div className="row">색 입히기 (흰색 = 원래 색) <input type="color" value={assetColor} onChange={(e) => setAssetColor(e.target.value)} /></div>
           <div className="row">크기 <input type="range" min={0.3} max={3} step={0.1} value={assetScale} onChange={(e) => setAssetScale(+e.target.value)} /></div>
-          <div className="row">방향 {rotationDeg}° <span className="note" style={{ margin: 0 }}>(Q/E)</span>
+          <div className="row">방향 {rotationDeg}° <span className="note only-mouse" style={{ margin: 0 }}>(Q/E)</span>
             <input type="range" min={-180} max={180} step={5} value={rotationDeg} onChange={(e) => setRotationDeg(+e.target.value)} />
           </div>
           <div className="tool-row">
@@ -314,10 +365,11 @@ export default function EditPage() {
 
         <section>
           <h3>🔒 설정</h3>
-          <div className="row"><label><input className="switch" type="checkbox" checked={tree.hideCount} onChange={(e) => update({ hideCount: e.target.checked })} /> 다른 사람에게 편지 개수 숨기기</label></div>
+          <div className="row"><label><input className="switch" type="checkbox" checked={tree.hideCount} onChange={(e) => update({ hideCount: e.target.checked })} /> 다른 사람에게 편지 개수와 쓴 사람 숨기기</label></div>
         </section>
 
         <div className="save-bar">
+          {saveError && <p className="error" role="alert">{saveError.text}{saveError.login && <> <Link href="/login">로그인하기</Link></>}</p>}
           <button className="btn green block" onClick={save} disabled={saving}>{saving ? "저장 중..." : "💾 저장하고 내 트리 보기"}</button>
         </div>
       </aside>

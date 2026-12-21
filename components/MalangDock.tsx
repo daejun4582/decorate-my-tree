@@ -128,9 +128,15 @@ export default function MalangDock() {
   const px = Math.round((narrow ? 104 : 150) * SIZE_SCALE[size]);
   // ── 자리: pos 가 없으면 오른쪽 아래(CSS), 있으면 고른 곳. r·b = 화면 오른쪽·아래에서 떨어진 거리(px) ──
   const free = { x: Math.max(1, vp.w - px - 12), y: Math.max(1, vp.h - Math.round(px * 1.1) - 52) };
-  const placed = pos && vp.w ? { r: 6 + pos.fx * free.x, b: 42 + pos.fy * free.y } : null;
+  const onEdit = pathname === "/edit";
+  const placed = vp.w && (pos || onEdit) ? { r: 6 + (pos?.fx ?? 0) * free.x, b: 42 + (pos?.fy ?? 0) * free.y } : null;
   // 트리 화면에선 가운데 아래 큰 버튼을 가리지 않게 살짝 위로
   if (placed && onTree && Math.abs(vp.w - placed.r - px / 2 - vp.w / 2) < 120 + px / 2) placed.b = Math.max(placed.b, narrow ? 150 : 116);
+  // 꾸미기 화면에선 옵션 칸과 저장 버튼을 가리지 않게 트리 그림 쪽에만 (PC 는 옵션 칸 왼쪽, 폰은 그림 안)
+  if (placed && onEdit) {
+    if (vp.w > 820) placed.r = Math.max(placed.r, 352);
+    else placed.b = Math.max(placed.b, Math.round(vp.h * 0.48) + 88);
+  }
   const pad = placed ? Math.round(Math.min(px * 0.9, placed.r)) : 0; // 오른쪽으로도 늘어날 자리
   const dday = Math.max(0, Math.ceil((openDate().getTime() - Date.now()) / 86400000));
 
@@ -497,7 +503,7 @@ export default function MalangDock() {
 
   if (onPlayground) return null;
   const sceneView = scene && <QuestScene scene={scene} friend={st.friend} acc={st.acc} />;
-  const dockClass = `malang-dock ${onTree ? "on-tree" : pathname === "/" && atTop ? "on-home" : ""}`;
+  const dockClass = `malang-dock ${onTree ? "on-tree" : pathname === "/edit" ? "on-edit" : pathname === "/" && atTop ? "on-home" : ""}`;
   if (hidden)
     return (
       <>

@@ -106,11 +106,17 @@ export function sanitizeTree(input: unknown): TreeConfig {
   };
 }
 
-/** 편지를 열어볼 수 있는 날 (기본: 올해 12월 25일 0시 KST). LETTER_OPEN_DATE 로 바꿀 수 있어요 */
+/**
+ * 편지를 열어볼 수 있는 날 (12월 25일 0시, 한국 시간). LETTER_OPEN_DATE 로 바꿀 수 있어요.
+ * 1~2월은 아직 '지난 크리스마스'로 쳐요 (해가 바뀌어도 편지가 다시 잠기지 않게). 3월부터 다음 크리스마스를 세요.
+ * 편지마다 쓴 날(createdAt)을 넣으면 그 편지가 열리는 날이 나와요 → 작년 편지는 계속 읽을 수 있어요.
+ */
 export function openDate(now = new Date()): Date {
   const env = process.env.LETTER_OPEN_DATE || process.env.NEXT_PUBLIC_LETTER_OPEN_DATE;
   if (env) return new Date(env);
-  return new Date(`${now.getFullYear()}-12-25T00:00:00+09:00`);
+  const kst = new Date(now.getTime() + 9 * 3600_000); // 서버(UTC)에서도 한국 날짜로
+  const year = kst.getUTCFullYear() - (kst.getUTCMonth() < 2 ? 1 : 0);
+  return new Date(`${year}-12-25T00:00:00+09:00`);
 }
 
 /** 편지 장식 크기: 작게 / 보통 / 크게 */

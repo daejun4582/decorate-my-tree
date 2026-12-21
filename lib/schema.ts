@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS users (
   salt       text NOT NULL,
   hash       text NOT NULL,            -- scrypt 비밀번호 해시 (카카오로만 가입했으면 빈칸)
   has_tree   boolean NOT NULL DEFAULT false,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  pw_changed_at timestamptz            -- 비밀번호를 바꾼 때 (이보다 먼저 한 로그인은 모두 풀려요)
 );
 
 CREATE TABLE IF NOT EXISTS trees (
@@ -65,6 +66,8 @@ CREATE TABLE IF NOT EXISTS kakao (
 export const MIGRATIONS = [
   "ALTER TABLE letters ADD COLUMN IF NOT EXISTS size real NOT NULL DEFAULT 1",
   "ALTER TABLE letters ADD COLUMN IF NOT EXISTS from_user text",
+  "ALTER TABLE users ADD COLUMN IF NOT EXISTS pw_changed_at timestamptz",
+  "CREATE TABLE IF NOT EXISTS schema_v2 (at timestamptz NOT NULL DEFAULT now())", // 여기까지 끝났다는 표시 (맨 마지막)
 ];
-/** 이 테이블이 있으면 스키마·마이그레이션이 다 끝난 거예요 (새 표를 추가하면 여기를 바꿔요) */
-export const SCHEMA_MARKER = "public.kakao";
+/** 이 테이블이 있으면 스키마·마이그레이션이 다 끝난 거예요 (새 표·칼럼을 추가하면 schema_v3 처럼 올려요) */
+export const SCHEMA_MARKER = "public.schema_v2";

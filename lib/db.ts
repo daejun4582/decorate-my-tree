@@ -5,7 +5,7 @@
 // ─────────────────────────────────────────────────────────────
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { MIGRATIONS, SCHEMA, SCHEMA_MARKER } from "./schema";
-import { readAll, readJSON, writeJSON } from "./store";
+import { readAll, readJSON, removeJSON, writeJSON } from "./store";
 import type { Letter, TreeConfig } from "./types";
 
 export type User = {
@@ -15,6 +15,7 @@ export type User = {
   hash: string;
   createdAt: string;
   hasTree: boolean; // 첫 로그인 때 트리를 꾸몄는지
+  pwChangedAt?: string | null; // 이보다 먼저 한 로그인은 풀려요 (비밀번호를 바꾼 때. 새 회원은 가입한 때)
 };
 
 const DB_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL;
@@ -48,7 +49,7 @@ async function db() {
   return sqlFn;
 }
 
-type UserRow = { username: string; nickname: string; salt: string; hash: string; has_tree: boolean; created_at: string | Date };
+type UserRow = { username: string; nickname: string; salt: string; hash: string; has_tree: boolean; created_at: string | Date; pw_changed_at: string | Date | null };
 const toUser = (r: UserRow): User => ({
   username: r.username,
   nickname: r.nickname,
@@ -56,6 +57,7 @@ const toUser = (r: UserRow): User => ({
   hash: r.hash,
   hasTree: r.has_tree,
   createdAt: new Date(r.created_at).toISOString(),
+  pwChangedAt: r.pw_changed_at ? new Date(r.pw_changed_at).toISOString() : null,
 });
 
 type LetterRow = { id: string; from_name: string; memo: string; paper: string; ornament: string; size: number | null; created_at: string | Date };
@@ -81,29 +83,46 @@ export async function getUser(username: string): Promise<User | null> {
 export async function createUser(u: User): Promise<boolean> {
   if (!usingPostgres) {
     if (await readJSON(`users/${u.username}.json`)) return false;
-    await writeJSON(`users/${u.username}.json`, u);
+    await writeJSON(`users/${u.username}.json`, { ...u, pwChangedAt: u.createdAt });
     return true;
   }
   const sql = await db();
   const rows = await sql`
-    INSERT INTO users (username, nickname, salt, hash, has_tree, created_at)
-    VALUES (${u.username}, ${u.nickname}, ${u.salt}, ${u.hash}, ${u.hasTree}, ${u.createdAt})
+    INSERT INTO users (username, nickname, salt, hash, has_tree, created_at, pw_changed_at)
+    VALUES (${u.username}, ${u.nickname}, ${u.salt}, ${u.hash}, ${u.hasTree}, ${u.createdAt}, ${u.createdAt})
     ON CONFLICT (username) DO NOTHING
     RETURNING username`;
   return rows.length > 0;
 }
 
-/** 비밀번호 바꾸기 (본인 변경, 운영자 재설정). 없는 아이디면 null, 있으면 닉네임 */
+/** 비밀번호 바꾸기 (본인 변경, 운영자 재설정). 그 전에 한 로그인은 모두 풀려요. 없는 아이디면 null, 있으면 닉네임 */
 export async function setUserPassword(username: string, salt: string, hash: string): Promise<string | null> {
+  const at = new Date().toISOString();
   if (!usingPostgres) {
     const u = await readJSON<User>(`users/${username}.json`);
     if (!u) return null;
-    await writeJSON(`users/${username}.json`, { ...u, salt, hash });
+    await writeJSON(`users/${username}.json`, { ...u, salt, hash, pwChangedAt: at });
     return u.nickname;
   }
   const sql = await db();
-  const rows = (await sql`UPDATE users SET salt = ${salt}, hash = ${hash} WHERE username = ${username} RETURNING nickname`) as { nickname: string }[];
+  const rows = (await sql`UPDATE users SET salt = ${salt}, hash = ${hash}, pw_changed_at = ${at} WHERE username = ${username} RETURNING nickname`) as { nickname: string }[];
   return rows[0]?.nickname ?? null;
+}
+
+/** 회원 탈퇴: 계정·트리·받은 편지·친구 목록·말랑이·카카오 연결을 모두 지워요. 남에게 써 준 편지는 글만 남고 아이디 기록은 지워요 */
+export async function deleteUser(username: string): Promise<void> {
+  if (!usingPostgres) {
+    for (const l of await readAll<Letter>(`letters/${username}/`)) await removeJSON(`letters/${username}/${l.id}.json`);
+    for (const k of await readAll<KakaoLink>("kakao/")) if (k.username === username) await removeJSON(`kakao/${k.kakaoId}.json`);
+    for (const d of ["trees", "friends", "malang", "users"]) await removeJSON(`${d}/${username}.json`);
+    return;
+  }
+  const sql = await db();
+  await sql.transaction([
+    sql`UPDATE letters SET from_user = NULL WHERE from_user = ${username}`,
+    sql`UPDATE malang SET referred_by = NULL WHERE referred_by = ${username}`,
+    sql`DELETE FROM users WHERE username = ${username}`, // 나머지 표는 ON DELETE CASCADE 로 같이 지워져요
+  ]);
 }
 
 // ── 카카오 로그인 연결 ────────────────────────────────────────
@@ -148,8 +167,8 @@ export async function createKakaoUser(u: User, kakaoId: string): Promise<"ok" | 
   const sql = await db();
   try {
     await sql.transaction([
-      sql`INSERT INTO users (username, nickname, salt, hash, has_tree, created_at)
-          VALUES (${u.username}, ${u.nickname}, ${u.salt}, ${u.hash}, ${u.hasTree}, ${u.createdAt})`,
+      sql`INSERT INTO users (username, nickname, salt, hash, has_tree, created_at, pw_changed_at)
+          VALUES (${u.username}, ${u.nickname}, ${u.salt}, ${u.hash}, ${u.hasTree}, ${u.createdAt}, ${u.createdAt})`,
       sql`INSERT INTO kakao (kakao_id, username) VALUES (${kakaoId}, ${u.username})`,
     ]);
     return "ok";
@@ -217,6 +236,17 @@ export async function addLetter(owner: string, l: Letter, fromUser?: string | nu
     INSERT INTO letters (id, owner, from_name, memo, paper, ornament, size, from_user, created_at)
     VALUES (${l.id}, ${owner}, ${l.from}, ${l.memo}, ${l.paper}, ${l.ornament}, ${l.size ?? 1}, ${fromUser ?? null}, ${l.createdAt})
     ON CONFLICT (id) DO NOTHING`;
+}
+
+/** 받은 편지 지우기 (트리 주인만 — 확인은 API 에서). 지웠으면 true */
+export async function deleteLetter(owner: string, id: string): Promise<boolean> {
+  if (!usingPostgres) {
+    if (!(await readJSON(`letters/${owner}/${id}.json`))) return false;
+    await removeJSON(`letters/${owner}/${id}.json`);
+    return true;
+  }
+  const sql = await db();
+  return (await sql`DELETE FROM letters WHERE owner = ${owner} AND id = ${id} RETURNING id`).length > 0;
 }
 
 // ── 친구 목록 (나만 볼 수 있어요) ─────────────────────────────

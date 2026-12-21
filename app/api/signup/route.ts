@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hashPassword, passwordProblem, setSession, assertSessionReady, USERNAME_RE } from "@/lib/auth";
 import { createUser, getUser, updateMalang } from "@/lib/db";
+import { allow, clientIp } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   const { username, nickname, password, ref } = await req.json().catch(() => ({}));
@@ -14,6 +15,9 @@ export async function POST(req: Request) {
   const bad = passwordProblem(pw);
   if (bad) return NextResponse.json({ error: bad }, { status: 400 });
 
+  // 계정을 마구 만드는 걸 막아요 (한 반이 같은 와이파이로 가입해도 넉넉하게)
+  if (!allow(`signup:${clientIp(req)}`, 60, 10 * 60_000))
+    return NextResponse.json({ error: "지금 가입이 너무 많아요. 10분 뒤에 다시 해 주세요." }, { status: 429 });
   assertSessionReady(); // 쿠키를 못 만드는 상태면 계정도 만들지 않아요
   const created = await createUser({ username: name, nickname: nick, ...hashPassword(pw), createdAt: new Date().toISOString(), hasTree: false });
   if (!created) return NextResponse.json({ error: "이미 있는 아이디예요." }, { status: 409 });

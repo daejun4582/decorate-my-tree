@@ -73,14 +73,18 @@ export async function clearTicket(name: string) {
   (await cookies()).delete(name);
 }
 
+const SESSION_DAYS = 30;
+
+/** 로그인 쿠키: 아이디.로그인한시각.서명 */
 export async function setSession(username: string) {
   const jar = await cookies();
-  jar.set(COOKIE, `${username}.${sign(username)}`, {
+  const v = `${username}.${Date.now().toString(36)}`;
+  jar.set(COOKIE, `${v}.${sign(`session:${v}`)}`, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: 60 * 60 * 24 * SESSION_DAYS,
   });
 }
 
@@ -88,18 +92,29 @@ export async function clearSession() {
   (await cookies()).delete(COOKIE);
 }
 
-/** 로그인한 사용자 아이디 (없으면 null) */
-export async function currentUsername(): Promise<string | null> {
-  const raw = (await cookies()).get(COOKIE)?.value;
-  if (!raw) return null;
-  const i = raw.lastIndexOf(".");
-  const name = raw.slice(0, i);
-  const sig = raw.slice(i + 1);
-  if (i < 0 || !USERNAME_RE.test(name)) return null;
-  const expected = sign(name);
-  if (sig.length !== expected.length) return null;
-  return timingSafeEqual(Buffer.from(sig), Buffer.from(expected)) ? name : null;
+/** 쿠키의 서명이 맞으면 아이디와 로그인한 시각 (예전 쿠키 '아이디.서명' 은 시각을 몰라 0) */
+async function readSession(): Promise<{ name: string; at: number } | null> {
+  const parts = ((await cookies()).get(COOKIE)?.value ?? "").split(".");
+  const sig = parts.pop() ?? "";
+  const [name, time] = parts;
+  if (parts.length < 1 || parts.length > 2 || !USERNAME_RE.test(name)) return null;
+  const a = Buffer.from(sig), b = Buffer.from(sign(parts.length === 2 ? `session:${name}.${time}` : name));
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return { name, at: parts.length === 2 ? parseInt(time, 36) : 0 };
 }
+
+/** 로그인한 회원 (없으면 null). 비밀번호를 바꾸기 전에 한 로그인, 탈퇴한 계정의 로그인은 통하지 않아요 */
+export async function currentUser(): Promise<User | null> {
+  const s = await readSession();
+  if (!s) return null;
+  if (s.at && Date.now() - s.at > SESSION_DAYS * 864e5) return null;
+  const user = await dbGetUser(s.name);
+  if (!user || (user.pwChangedAt && s.at < Date.parse(user.pwChangedAt))) return null;
+  return user;
+}
+
+/** 로그인한 사용자 아이디 (없으면 null) */
+export const currentUsername = async (): Promise<string | null> => (await currentUser())?.username ?? null;
 
 /** 운영자 아이디들 — 환경 변수 ADMIN_USERS="아이디1,아이디2" (없으면 운영자 없음) */
 export function isAdmin(username: string | null): boolean {

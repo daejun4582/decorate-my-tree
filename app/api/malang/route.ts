@@ -1,6 +1,6 @@
 // 내 말랑 친구 + 미션 진행도 (어디서나 따라다니는 말랑 비서가 써요)
 import { NextResponse } from "next/server";
-import { clearTicket, currentUsername, getUser, readTicket } from "@/lib/auth";
+import { clearTicket, currentUser, getUser, readTicket } from "@/lib/auth";
 import { getMalang, hasKakao, malangCounts, markFriend, updateMalang } from "@/lib/db";
 import { kakaoReady } from "@/lib/kakao";
 import { DEFAULT_ACC, MALANG_MISSIONS, isMalangAcc, isMalangFriend, malangUnlocked, type MalangAcc, type MalangFriend, type MalangMetrics } from "@/lib/malang";
@@ -27,8 +27,7 @@ async function state(username: string, hasTree: boolean) {
 }
 
 export async function GET() {
-  const name = await currentUsername();
-  const user = name ? await getUser(name) : null;
+  const user = await currentUser();
   if (!user) return NextResponse.json({ user: null });
   // 가입하기 전에 쓴 편지가 있으면 이제 내 기록으로 옮겨요
   const wrote = await readTicket("guest_wrote");
@@ -42,8 +41,7 @@ export async function GET() {
 
 /** { friend?, acc? } 고르기 (열린 것만) / { shared: true } 공유했어요 / { squish: n } 말랑한 횟수 더하기 */
 export async function PATCH(req: Request) {
-  const name = await currentUsername();
-  const user = name ? await getUser(name) : null;
+  const user = await currentUser();
   if (!user) return NextResponse.json({ error: "로그인이 필요해요." }, { status: 401 });
   const body = ((await req.json().catch(() => null)) ?? {}) as { friend?: unknown; acc?: unknown; shared?: unknown; squish?: unknown };
 

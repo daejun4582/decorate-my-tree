@@ -26,11 +26,25 @@ export default function AccountForms({ username, nickname, hasTree, hasPassword,
     setBusy(false);
     if (!res?.ok) return setMsg({ ok: false, text: data.error ?? "문제가 생겼어요. 다시 해 주세요." });
     setPw({ current: "", next: "", again: "" });
-    setMsg({ ok: true, text: "✓ 비밀번호를 저장했어요. 다음부터 새 비밀번호로 로그인해요." });
+    setMsg({ ok: true, text: "✓ 비밀번호를 저장했어요. 다른 기기의 로그인은 풀렸어요." });
     router.refresh();
   }
+  const [leave, setLeave] = useState({ username: "", password: "" });
+  const [leaveError, setLeaveError] = useState("");
+  async function deleteAccount(e: React.FormEvent) {
+    e.preventDefault();
+    if (!confirm("정말 탈퇴할까요? 트리와 받은 편지가 모두 지워지고 되돌릴 수 없어요.")) return;
+    setBusy(true); setLeaveError("");
+    const res = await fetch("/api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(leave) }).catch(() => null);
+    const data = (await res?.json().catch(() => null)) ?? {};
+    setBusy(false);
+    if (!res?.ok) return setLeaveError(data.error ?? "연결이 잘 안 돼요. 다시 해 주세요.");
+    try { localStorage.removeItem(`treeDraft:${username}`); } catch { /* 괜찮아요 */ }
+    location.href = "/";
+  }
   async function logout() {
-    await fetch("/api/logout", { method: "POST" });
+    const res = await fetch("/api/logout", { method: "POST" }).catch(() => null);
+    if (!res?.ok) return setMsg({ ok: false, text: "로그아웃하지 못했어요. 다시 해 주세요." });
     router.push("/"); router.refresh();
   }
 
@@ -82,9 +96,28 @@ export default function AccountForms({ username, nickname, hasTree, hasPassword,
         <h1>👤 내 계정</h1>
         <p className="sub">{nickname} · 아이디 {username}</p>
         {verified ? <>{passwordSection}{kakaoSection}</> : <>{kakaoSection}{passwordSection}</>}
+        <details className="help leave">
+          <summary>회원 탈퇴</summary>
+          <form onSubmit={deleteAccount}>
+            <p className="note">내 트리, 받은 편지, 친구 목록, 말랑이 기록이 모두 지워지고 되돌릴 수 없어요. 친구 트리에 달아 준 편지는 그대로 남아요.</p>
+            <label className="field">
+              <span>확인을 위해 내 아이디({username})를 써 주세요</span>
+              <input className="input" value={leave.username} onChange={(e) => setLeave({ ...leave, username: e.target.value })} autoComplete="off" autoCapitalize="none" required />
+            </label>
+            {hasPassword && (
+              <label className="field">
+                <span>비밀번호</span>
+                <input className="input" type="password" value={leave.password} onChange={(e) => setLeave({ ...leave, password: e.target.value })} autoComplete="current-password" required />
+              </label>
+            )}
+            {leaveError && <p className="error" role="alert">{leaveError}</p>}
+            <button className="btn ghost block" disabled={busy}>탈퇴하기</button>
+          </form>
+        </details>
         <p className="foot">
           <Link href={hasTree ? `/tree/${username}` : "/edit"}>← 내 트리로</Link>
           <button type="button" className="linkish" onClick={logout}>로그아웃</button>
+          <Link href="/privacy" style={{ marginLeft: 14 }}>개인정보 안내</Link>
         </p>
       </div>
     </main>

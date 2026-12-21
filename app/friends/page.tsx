@@ -36,10 +36,12 @@ export default function FriendsPage() {
   const [state, setState] = useState<State>({ kind: "idle" });
   const [friends, setFriends] = useState<Friend[] | null>(null); // null = 로그인 안 함 / 불러오는 중
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
+  const [home, setHome] = useState<string | null>(null); // 로그인했으면 내 트리로 돌아가요
   const [recent, setRecent] = useState<RecentTree[]>([]);
 
   useEffect(() => {
     setRecent(readRecent());
+    fetch("/api/me").then((r) => r.json()).then((d) => d.user && setHome(d.user.hasTree ? `/tree/${d.user.username}` : "/edit")).catch(() => {});
     fetch("/api/friends", { cache: "no-store" })
       .then(async (r) => {
         setLoggedIn(r.ok);
@@ -76,7 +78,7 @@ export default function FriendsPage() {
 
   return (
     <main className="friends">
-      <Link href="/" className="back">← 처음으로</Link>
+      <Link href={home ?? "/"} className="back">← {home ? "내 트리" : "처음으로"}</Link>
       <h1>🔍 친구 트리 찾기</h1>
       <p className="sub">친구 트리에 들어가서 ⭐ 를 누르면 여기에 저장돼요. 편지를 써 준 트리도 자동으로 모여요 💌</p>
 

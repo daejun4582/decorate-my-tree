@@ -29,6 +29,7 @@ export default function TreePage() {
   const { username } = useParams<{ username: string }>();
   const [data, setData] = useState<Data | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [writing, setWriting] = useState(false);
   const [reading, setReading] = useState<PublicLetter | null>(null);
   const [inbox, setInbox] = useState(false);
@@ -38,17 +39,19 @@ export default function TreePage() {
 
   // 로그인했으면 이 트리가 내 친구인지 확인
   const loadFriend = useCallback(async () => {
-    const res = await fetch("/api/friends", { cache: "no-store" });
-    if (!res.ok) return setFriend({ loggedIn: false, saved: false });
+    const res = await fetch("/api/friends", { cache: "no-store" }).catch(() => null);
+    if (!res?.ok) return setFriend({ loggedIn: false, saved: false });
     const { friends } = await res.json();
     setFriend({ loggedIn: true, saved: friends.some((f: { username: string; saved: boolean }) => f.username === username && f.saved) });
   }, [username]);
   useEffect(() => void loadFriend(), [loadFriend]);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/tree/${username}`);
-    if (!res.ok) return setNotFound(true);
-    setData(await res.json());
+    const res = await fetch(`/api/tree/${username}`).catch(() => null);
+    if (res?.status === 404) return setNotFound(true);
+    const d = res?.ok ? await res.json().catch(() => null) : null;
+    setFailed(!d); // 인터넷이 끊긴 걸 '없는 트리'라고 하지 않게
+    if (d) setData(d);
   }, [username]);
   useEffect(() => void load(), [load]);
   useEffect(() => {
@@ -74,10 +77,10 @@ export default function TreePage() {
 
   async function toggleFriend() {
     if (!friend.loggedIn) return flash("로그인하면 친구를 저장할 수 있어요 🙂");
-    const res = friend.saved
-      ? await fetch(`/api/friends?username=${encodeURIComponent(username)}`, { method: "DELETE" })
-      : await fetch("/api/friends", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username }) });
-    if (!res.ok) return flash((await res.json().catch(() => ({}))).error ?? "다시 시도해주세요.");
+    const res = await (friend.saved
+      ? fetch(`/api/friends?username=${encodeURIComponent(username)}`, { method: "DELETE" })
+      : fetch("/api/friends", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username }) })).catch(() => null);
+    if (!res?.ok) return flash((await res?.json().catch(() => null))?.error ?? "연결이 잘 안 돼요. 다시 해 주세요.");
     setFriend({ loggedIn: true, saved: !friend.saved });
     malangBus.refresh();
     flash(friend.saved ? "친구 목록에서 뺐어요" : "⭐ 친구 목록에 추가했어요!");
@@ -120,6 +123,15 @@ export default function TreePage() {
         <div>
           <h1 style={{ fontSize: 32, marginBottom: 12 }}>🎄 없는 트리예요</h1>
           <Link className="btn" href="/">처음으로</Link>
+        </div>
+      </main>
+    );
+  if (!data && failed)
+    return (
+      <main className="center" style={{ textAlign: "center" }}>
+        <div>
+          <h1 style={{ fontSize: 28, marginBottom: 12 }}>트리를 불러오지 못했어요</h1>
+          <button className="btn" onClick={() => { setFailed(false); void load(); }}>다시 불러오기</button>
         </div>
       </main>
     );
@@ -167,7 +179,7 @@ export default function TreePage() {
           <div className="hint">
             {isOwner
               ? canRead ? "🎅 메리 크리스마스! 편지를 눌러 읽어보세요" : `편지는 크리스마스(D-${dd})에 열어볼 수 있어요`
-              : "장식에 마우스를 올려보세요 · 드래그해서 돌려보기"}
+              : <><span className="only-mouse">장식에 마우스를 올려보세요 · 드래그해서 돌려보기</span><span className="only-touch">장식을 눌러보세요 · 손가락으로 밀어서 돌려보기</span></>}
           </div>
         )}
         {isOwner ? (
@@ -203,7 +215,13 @@ export default function TreePage() {
         />
       )}
 
-      {reading && <ReadLetter letter={reading} isOwner={isOwner} canRead={canRead} to={owner.nickname} dd={dd} onClose={() => setReading(null)} />}
+      {reading && <ReadLetter letter={reading} isOwner={isOwner} canRead={canRead} to={owner.nickname} dd={dd} onClose={() => setReading(null)}
+        onDelete={async () => {
+          if (!confirm(`${reading.from}님의 편지를 지울까요? 되돌릴 수 없어요.`)) return;
+          const res = await fetch(`/api/letters/${owner.username}?id=${encodeURIComponent(reading.id)}`, { method: "DELETE" }).catch(() => null);
+          if (!res?.ok && res?.status !== 404) return flash((await res?.json().catch(() => null))?.error ?? "연결이 잘 안 돼요. 다시 해 주세요.");
+          setReading(null); flash("편지를 지웠어요"); await load();
+        }} />}
 
       {inbox && (
         <div className="modal-bg" onClick={() => setInbox(false)}>
@@ -234,13 +252,30 @@ export default function TreePage() {
   );
 }
 
+type Draft = { ornament: string | null; paper: string; size: number; from: string; memo: string };
+function readDraft(key: string): Draft | null {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    return d && typeof d.memo === "string" && typeof d.from === "string" ? d : null;
+  } catch { return null; }
+}
+
 // ── 편지 쓰기 (학생 아이디어: 이미지(장식) 고르기 + 이름 + 메모, 셋 다 써야 통과) ──
 function WriteLetter({ to, username, onClose, onDone }: { to: string; username: string; onClose: () => void; onDone: () => void }) {
-  const [ornament, setOrnament] = useState<string | null>(null);
-  const [paper, setPaper] = useState(PAPERS[0].id);
-  const [size, setSize] = useState(1);
-  const [from, setFrom] = useState("");
-  const [memo, setMemo] = useState("");
+  // 쓰던 편지는 이 탭에 잠깐 저장해요 → 창을 닫거나 새로고침해도 이어서 쓸 수 있어요
+  const draftKey = `letterDraft:${username}`;
+  const [draft] = useState(() => readDraft(draftKey));
+  const [ornament, setOrnament] = useState<string | null>(draft?.ornament ?? null);
+  const [paper, setPaper] = useState(draft?.paper ?? PAPERS[0].id);
+  const [size, setSize] = useState(draft?.size ?? 1);
+  const [from, setFrom] = useState(draft?.from ?? "");
+  const [memo, setMemo] = useState(draft?.memo ?? "");
+  useEffect(() => {
+    try {
+      if (memo.trim() || ornament) sessionStorage.setItem(draftKey, JSON.stringify({ ornament, paper, size, from, memo }));
+      else sessionStorage.removeItem(draftKey);
+    } catch { /* 저장이 막힌 브라우저 */ }
+  }, [draftKey, ornament, paper, size, from, memo]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const p = getPaper(paper);
@@ -248,7 +283,7 @@ function WriteLetter({ to, username, onClose, onDone }: { to: string; username: 
 
   // 로그인한 친구면 이름을 미리 채워줘요
   useEffect(() => {
-    fetch("/api/me").then((r) => r.json()).then((d) => d.user && setFrom((f) => f || d.user.nickname));
+    fetch("/api/me").then((r) => r.json()).then((d) => d.user && setFrom((f) => f || d.user.nickname)).catch(() => {});
   }, []);
 
   async function submit() {
@@ -258,17 +293,20 @@ function WriteLetter({ to, username, onClose, onDone }: { to: string; username: 
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ornament, paper, from, memo, size }),
-    });
+    }).catch(() => null);
     setBusy(false);
-    if (!res.ok) return setError((await res.json()).error ?? "다시 시도해주세요.");
+    if (!res?.ok) return setError((await res?.json().catch(() => null))?.error ?? "연결이 잘 안 돼요. 쓴 편지는 그대로 있으니 다시 눌러 주세요.");
+    try { sessionStorage.removeItem(draftKey); } catch { /* 괜찮아요 */ }
     onDone();
   }
 
   return (
-    <div className="modal-bg" onClick={onClose}>
+    // 쓰던 게 있으면 바깥을 잘못 눌러도 안 닫혀요 (× 로만 닫기)
+    <div className="modal-bg" onClick={memo.trim() ? undefined : onClose}>
       <div className="modal wide" onClick={(e) => e.stopPropagation()}>
         <button className="close" onClick={onClose} aria-label="닫기">×</button>
         <h2>💌 {to}의 트리에 편지 달기</h2>
+        {!!draft?.memo && <p className="draft-note">쓰던 편지를 이어서 쓸 수 있어요 ✏️</p>}
 
         <h3 className="step"><b>1</b> 어떤 장식으로 달까요?</h3>
         <div className="palette scroll ornaments">
@@ -328,25 +366,26 @@ function WriteLetter({ to, username, onClose, onDone }: { to: string; username: 
   );
 }
 
-function ReadLetter({ letter, isOwner, canRead, to, dd, onClose }: { letter: PublicLetter; isOwner: boolean; canRead: boolean; to: string; dd: number; onClose: () => void }) {
+function ReadLetter({ letter, isOwner, canRead, to, dd, onClose, onDelete }: { letter: PublicLetter; isOwner: boolean; canRead: boolean; to: string; dd: number; onClose: () => void; onDelete: () => void }) {
   const p = getPaper(letter.paper);
   const orn = LETTER_ORNAMENTS.find((o) => o.key === letter.ornament);
   return (
     <div className="modal-bg" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal reading" onClick={(e) => e.stopPropagation()}>
         <button className="close" onClick={onClose} aria-label="닫기">×</button>
         <div className="letter-paper" style={{ background: p.image ? `url(${p.image}) center/cover` : p.bg, color: p.ink }}>
           <span className="stamp">{orn?.file ? <ModelThumb file={orn.file} alt={orn.name} /> : p.emoji}</span>
           <div className="to">To. {to}</div>
           <div className="memo">
-            {canRead && letter.memo
+            {letter.memo
               ? letter.memo
-              : isOwner
+              : isOwner && !canRead
                 ? `🔒 이 편지는 크리스마스에 열어볼 수 있어요!\n\n조금만 기다려요 (D-${dd})`
                 : "🔒 편지 내용은 트리 주인만 볼 수 있어요."}
           </div>
-          <div className="from">From. {letter.from}</div>
+          <div className="from">From. {letter.from || "비밀 🤫"}</div>
         </div>
+        {isOwner && <button type="button" className="letter-del" onClick={onDelete}>이 편지 지우기</button>}
       </div>
     </div>
   );

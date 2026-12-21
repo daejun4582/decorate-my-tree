@@ -1,6 +1,6 @@
 // 저장소: Vercel Blob에 JSON 파일로 저장합니다.
 // BLOB_READ_WRITE_TOKEN이 없으면(로컬 개발) 프로젝트의 .data/ 폴더에 저장합니다.
-import { put, get, list } from "@vercel/blob";
+import { put, get, list, del } from "@vercel/blob";
 import { promises as fs } from "fs";
 import path from "path";
 
@@ -43,6 +43,12 @@ export async function writeJSON(pathname: string, data: unknown): Promise<void> 
     allowOverwrite: true,
     cacheControlMaxAge: 60,
   });
+}
+
+/** 파일 하나 지우기 (없으면 그냥 넘어가요) */
+export async function removeJSON(pathname: string): Promise<void> {
+  if (!useBlob) return fs.rm(path.join(LOCAL_DIR, pathname), { force: true });
+  await del(pathname);
 }
 
 /** prefix 아래 JSON 파일을 전부 읽어옵니다 (예: letters/minsu/) */
