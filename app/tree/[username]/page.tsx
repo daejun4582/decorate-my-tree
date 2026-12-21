@@ -1,7 +1,7 @@
 "use client";
 // 트리 보기 + 편지 달기 화면 (메리 트리스마스 · "내 트리를 꾸며조!" 링크를 누르면 열리는 곳)
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import TreeScene from "@/components/TreeScene";
 import ModelThumb from "@/components/ModelThumb";
@@ -87,6 +87,7 @@ export default function TreePage() {
       dday: dDay(data.openDate),
       onWrite: () => setWriting(true),
       onShare: () => void shareRef.current(),
+      onInbox: () => setInbox(true),
     });
   }, [data]);
   useEffect(() => () => malangBus.setTree(null), []);
@@ -137,11 +138,13 @@ export default function TreePage() {
     setReplying(true); setWriting(true);
     window.history.replaceState(null, "", location.pathname);
   }, [isGuest]);
+  // 다른 화면에서 '편지함 보기'를 누르고 왔으면(?inbox=1) 편지함을 바로 열어요
   // 다른 화면에서 '링크 보내기'를 누르고 왔으면(?share=1) 공유창을 바로 열어요
   const isMine = !!data?.isOwner;
   useEffect(() => {
-    if (!isMine || !new URLSearchParams(location.search).has("share")) return;
-    setSharing(true);
+    const q = new URLSearchParams(location.search);
+    if (!isMine || !(q.has("share") || q.has("inbox"))) return;
+    if (q.has("inbox")) setInbox(true); else setSharing(true);
     window.history.replaceState(null, "", location.pathname);
   }, [isMine]);
 
@@ -169,6 +172,9 @@ export default function TreePage() {
 
   const { owner, isOwner, canRead, tree, letters } = data;
   const doneOf = (l: PublicLetter) => (isOwner ? mine?.replied.find((r) => r.letterId === l.id) : undefined); // 답장을 써 준 편지
+  const maybeOf = (l: PublicLetter) => (isOwner ? mine?.maybe.find((r) => r.letterId === l.id) : undefined); // 이름이 같은 회원을 찾은 편지
+  const canReply = replies.length + (mine?.maybe.length ?? 0);
+  const rank = (l: PublicLetter) => (askOf(l) ? 2 : maybeOf(l) ? 1 : 0);
   const askOf = (l: PublicLetter) => (isOwner ? replies.find((r) => r.letterId === l.id) : undefined); // 이 편지를 쓴 친구가 답장을 기다리는지
   const showCount = isOwner || !tree.hideCount;
   const dd = dDay(data.openDate);
@@ -199,7 +205,7 @@ export default function TreePage() {
             <>
               <Link className="btn small ghost only-wide" href="/edit">🎨 꾸미기</Link>
               <Link className="btn small ghost only-wide" href="/friends">🔍 친구 찾기</Link>
-              <button className="btn small ghost" onClick={() => setInbox(true)}>📬 편지함{replies.length > 0 && <span className="reply-dot" aria-label={`답장을 기다리는 친구 ${replies.length}명`}>{replies.length}</span>}</button>
+              <button className="btn small ghost" onClick={() => setInbox(true)}>📬 편지함{canReply > 0 && <span className="reply-dot" aria-label={`답장할 수 있는 친구 ${canReply}명`}>{canReply}</span>}</button>
               <Link className="btn small ghost only-wide" href="/account">👤 내 계정</Link>
               <TreeMenu>
                 <MissionButton />
@@ -268,7 +274,7 @@ export default function TreePage() {
         />
       )}
 
-      {reading && <ReadLetter letter={reading} ask={askOf(reading)} done={doneOf(reading)}
+      {reading && <ReadLetter letter={reading} ask={askOf(reading)} done={doneOf(reading)} maybe={maybeOf(reading)} me={owner.username}
         onSkip={(u) => void fetch(`/api/friends?reply=${encodeURIComponent(u)}`, { method: "DELETE" }).then(() => malangBus.refresh()).catch(() => {})}
         isOwner={isOwner} canRead={canRead} to={owner.nickname} dd={dd} onClose={() => setReading(null)}
         onWrite={() => { track.act("peekwrite"); setReading(null); setWriting(true); }}
@@ -284,16 +290,16 @@ export default function TreePage() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <button className="close" onClick={() => setInbox(false)} aria-label="닫기">×</button>
             <h2>📬 받은 편지 {letters.length}통</h2>
-            {(replies.length > 0 || !!mine?.replied.length) && (
+            {(canReply > 0 || !!mine?.replied.length) && (
               <p className="inbox-note">
-                {replies.length > 0 ? <>💌 <b>{replies.length}명</b>이 답장을 기다려요</> : "🎉 기다리던 친구에게 모두 답장했어요"}
-                {replies.length > 0 && !!mine?.replied.length && <> · 답장 완료 <b>{mine.replied.length}통</b></>}
+                {replies.length > 0 ? <>💌 <b>{replies.length}명</b>이 답장을 기다려요</> : canReply > 0 ? <>💌 <b>{canReply}명</b>에게 답장할 수 있어요</> : "🎉 기다리던 친구에게 모두 답장했어요"}
+                {canReply > 0 && !!mine?.replied.length && <> · 답장 완료 <b>{mine.replied.length}통</b></>}
               </p>
             )}
             {!letters.length && <p style={{ textAlign: "center", color: "var(--muted)" }}>아직 편지가 없어요. 링크를 친구에게 보내보세요!</p>}
             <ul className="letter-list">
               {/* 답장을 기다리는 친구의 편지를 먼저 */}
-              {[...letters].sort((a, b) => Number(!!askOf(b)) - Number(!!askOf(a))).map((l) => {
+              {[...letters].sort((a, b) => rank(b) - rank(a)).map((l) => {
                 const p = getPaper(l.paper), ask = askOf(l);
                 return (
                   <li key={l.id}>
@@ -303,6 +309,7 @@ export default function TreePage() {
                         : <span style={{ fontSize: 22 }}>{p.emoji}</span>} <span className="who">From. {l.from}</span>
                     </button>
                     {ask && <Link className="reply-go" href={`/tree/${ask.username}?write=1`} aria-label={`${ask.nickname}님에게 답장 쓰기`} onClick={() => track.act("reply")}>답장 쓰기</Link>}
+                    {!ask && maybeOf(l) && <button type="button" className="reply-go" onClick={() => { setInbox(false); setReading(l); }}>답장 쓰기</button>}
                     {!ask && doneOf(l) && <span className="reply-ok">✓ 답장 완료</span>}
                   </li>
                 );
@@ -441,9 +448,26 @@ function WriteLetter({ to, username, replying, onClose, onDone }: { to: string; 
   );
 }
 
-function ReadLetter({ letter, ask, done, onSkip, isOwner, canRead, to, dd, onClose, onWrite, onDelete }: { letter: PublicLetter; ask?: ReplyAsk; done?: ReplyAsk; onSkip: (username: string) => void; isOwner: boolean; canRead: boolean; to: string; dd: number; onClose: () => void; onWrite: () => void; onDelete: () => void }) {
+function ReadLetter({ letter, ask, done, maybe, me, onSkip, isOwner, canRead, to, dd, onClose, onWrite, onDelete }: { letter: PublicLetter; ask?: ReplyAsk; done?: ReplyAsk; maybe?: ReplyAsk; me: string; onSkip: (username: string) => void; isOwner: boolean; canRead: boolean; to: string; dd: number; onClose: () => void; onWrite: () => void; onDelete: () => void }) {
   const p = getPaper(letter.paper);
   const orn = LETTER_ORNAMENTS.find((o) => o.key === letter.ornament);
+  const router = useRouter();
+  const [matching, setMatching] = useState(false);
+  /** 이름이 같은 회원이 그 친구가 맞는지 고르기 */
+  const match = async (yes: boolean) => {
+    if (!maybe || matching) return;
+    setMatching(true);
+    const u = maybe.username;
+    const r = await (yes
+      ? fetch("/api/friends", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ match: u }) })
+      : fetch(`/api/friends?match=${encodeURIComponent(u)}`, { method: "DELETE" })).catch(() => null);
+    setMatching(false);
+    if (!r?.ok) return malangBus.say("연결이 잘 안 돼요. 다시 눌러 주세요");
+    if (!yes) return malangBus.refresh();
+    track.act("reply");
+    try { const k = `malangReplySeen:${me}`; localStorage.setItem(k, JSON.stringify([...JSON.parse(localStorage.getItem(k) ?? "[]"), u])); } catch { /* 괜찮아요 */ } // 방금 직접 골랐으니 큰 창으로 또 묻지 않아요
+    router.push(`/tree/${u}?write=1`);
+  };
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className="modal reading" onClick={(e) => e.stopPropagation()}>
@@ -471,6 +495,14 @@ function ReadLetter({ letter, ask, done, onSkip, isOwner, canRead, to, dd, onClo
             <p>{ask.nickname}님이 답장을 기다려요</p>
             <Link className="btn block" href={`/tree/${ask.username}?write=1`} onClick={() => track.act("reply")}>💌 답장 쓰기</Link>
             <button type="button" className="letter-del" onClick={() => onSkip(ask.username)}>답장은 안 쓸래요</button>
+          </div>
+        )}
+        {!ask && maybe && (
+          <div className="peek-write">
+            <p>이름이 같은 트리를 찾았어요. 이 친구가 맞나요?</p>
+            <Link className="match-tree" href={`/tree/${maybe.username}`} target="_blank">🎄 <b>{maybe.nickname}</b> <small>@{maybe.username}</small><span>트리 보기 ↗</span></Link>
+            <button type="button" className="btn block" disabled={matching} onClick={() => void match(true)}>💌 맞아요, 답장 쓰기</button>
+            <button type="button" className="letter-del" disabled={matching} onClick={() => void match(false)}>다른 사람이에요</button>
           </div>
         )}
         {!ask && done && (

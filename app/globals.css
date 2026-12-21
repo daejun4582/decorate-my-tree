@@ -295,10 +295,15 @@ button, input, textarea, select { font: inherit; }
 .reply-dot { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: #ffd34d; color: #3a2f52; font-size: 12px; }
 .inbox-note { margin: -6px 0 14px; text-align: center; font-size: 14.5px; color: #6b5f78; }
 .letter-list li { display: flex; align-items: center; gap: 8px; }
-.letter-list li button { flex: 1; min-width: 0; }
+.letter-list li button:not(.reply-go) { flex: 1; min-width: 0; }
+.letter-list li button.reply-go { width: auto; border-radius: 999px; padding: 9px 13px; }
 .letter-list .who { min-width: 0; overflow-wrap: anywhere; }
 .reply-go { flex: none; padding: 9px 13px; border-radius: 999px; background: #d4524f; color: #fff; font-size: 14px; text-decoration: none; }
 .reply-ok { flex: none; padding: 7px 10px; border-radius: 999px; background: #e3f3e6; color: #22683a; font-size: 13px; white-space: nowrap; }
+.peek-write .btn.ghost { background: #f3e9da; color: var(--ink); }
+.match-tree { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; margin-bottom: 10px; padding: 11px 14px; border-radius: 14px; background: #f3e9da; color: var(--ink); font-size: 15px; text-decoration: none; }
+.match-tree small { color: #6f6475; font-size: 13px; }
+.match-tree span { margin-left: auto; font-size: 13px; text-decoration: underline; }
 .peek-write .reply-sent { color: #22683a; }
 .mb-bonus { margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: #ffe1e8; color: #a8324d; font-size: 12px; vertical-align: 1px; }
 .gift-heart { display: grid; place-items: center; width: 48px; height: 48px; color: #f0708c; font-size: 38px; line-height: 1; }

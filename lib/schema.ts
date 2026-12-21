@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS letters (
   ornament   text NOT NULL,
   size       real NOT NULL DEFAULT 1,  -- 편지 장식 크기
   from_user  text,                     -- 로그인한 친구가 썼으면 그 아이디
-  reply      text,                     -- 답장: 'ask' 받고 싶대요 / 'done' 답장했어요 / 빈칸 = 부탁 안 함 (누가 썼는지 주인에게 안 보여요)
+  reply      text,                     -- 답장: 'ask' 받고 싶대요 / 'done' 답장했어요 / 'no' 이름만 같은 다른 사람 / 빈칸 = 부탁 안 함 (누가 썼는지 주인에게 안 보여요)
   created_at timestamptz NOT NULL DEFAULT now()
 );
 

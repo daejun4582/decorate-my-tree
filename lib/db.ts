@@ -275,7 +275,7 @@ export async function markFriend(owner: string, friend: string, flag: "saved" | 
 }
 
 // ── 답장: 편지마다 적어 둬요 (ask 받고 싶대요 → done 답장했어요). 빈칸이면 누가 썼는지 주인에게 알리지 않아요 ──
-type SavedLetter = Letter & { fromUser?: string; reply?: "ask" | "done" };
+type SavedLetter = Letter & { fromUser?: string; reply?: "ask" | "done" | "no" };
 const byNew = (a: Letter, b: Letter) => b.createdAt.localeCompare(a.createdAt);
 
 /** 답장 받고 싶어요: 내가(from) 그 친구(owner)에게 가장 최근에 쓴 편지에 표시해요. 편지가 없으면 false */
@@ -305,29 +305,59 @@ export async function settleReply(me: string, from: string, to: "done" | null): 
 }
 
 export type ReplyAsk = { username: string; nickname: string; letterId: string };
-/** 받은 편지 중 waiting = 내 답장을 기다리는 친구 (트리가 있는 사람만, 한 사람에 하나) / done = 답장한 편지 */
-export async function listReplies(me: string): Promise<{ waiting: ReplyAsk[]; done: ReplyAsk[] }> {
+/** 받은 편지 중 waiting = 내 답장을 기다리는 친구 (트리가 있는 사람만, 한 사람에 하나) / done = 답장한 편지
+ *  maybe = 로그인 없이 쓴 편지인데 이름이 회원 닉네임과 똑같은 것 (그 닉네임이 딱 한 명일 때만). 확실하지 않아서 주인이 '맞아요'를 눌러야 이어요 */
+export async function listReplies(me: string): Promise<{ waiting: ReplyAsk[]; done: ReplyAsk[]; maybe: ReplyAsk[] }> {
+  let same: ReplyAsk[] = [];
   let rows: (ReplyAsk & { reply: string; hasTree: boolean })[] = []; // 최근 편지부터
   if (!usingPostgres) {
     for (const l of (await readAll<SavedLetter>(`letters/${me}/`)).filter((x) => x.reply && x.fromUser).sort(byNew)) {
       const u = await readJSON<User>(`users/${l.fromUser}.json`);
       if (u) rows.push({ username: u.username, nickname: u.nickname, letterId: l.id, reply: l.reply!, hasTree: u.hasTree });
     }
+    const users = await readAll<User>("users/");
+    for (const l of (await readAll<SavedLetter>(`letters/${me}/`)).filter((x) => !x.reply && !x.fromUser).sort(byNew)) {
+      const us = users.filter((u) => u.nickname === l.from), u = us[0];
+      if (us.length !== 1 || u.username === me || !u.hasTree) continue;
+      if ((await readAll<SavedLetter>(`letters/${u.username}/`)).some((b) => b.fromUser === me && b.createdAt > l.createdAt)) continue;
+      same.push({ username: u.username, nickname: u.nickname, letterId: l.id });
+    }
   } else {
     const sql = await db();
-    rows = (await sql`
+    const [a, b] = await Promise.all([sql`
       SELECT u.username, u.nickname, u.has_tree AS "hasTree", l.id AS "letterId", l.reply
       FROM letters l JOIN users u ON u.username = l.from_user
       WHERE l.owner = ${me} AND l.reply IS NOT NULL
-      ORDER BY l.created_at DESC LIMIT 300`) as typeof rows;
+      ORDER BY l.created_at DESC LIMIT 300`, sql`
+      SELECT u.username, u.nickname, l.id AS "letterId"
+      FROM letters l JOIN users u ON u.nickname = l.from_name
+      WHERE l.owner = ${me} AND l.from_user IS NULL AND l.reply IS NULL AND u.username <> ${me} AND u.has_tree
+        AND NOT EXISTS (SELECT 1 FROM users x WHERE x.nickname = u.nickname AND x.username <> u.username)
+        AND NOT EXISTS (SELECT 1 FROM letters b WHERE b.owner = u.username AND b.from_user = ${me} AND b.created_at > l.created_at)
+      ORDER BY l.created_at DESC LIMIT 300`]);
+    rows = a as typeof rows; same = b as ReplyAsk[];
   }
   const seen = new Set<string>();
   const slim = ({ username, nickname, letterId }: ReplyAsk) => ({ username, nickname, letterId });
-  return {
-    // 먼저 부탁한 사람부터
-    waiting: rows.filter((r) => r.reply === "ask" && r.hasTree && !seen.has(r.username) && seen.add(r.username)).reverse().map(slim),
-    done: rows.filter((r) => r.reply === "done").map(slim),
-  };
+  const once = (r: ReplyAsk) => !seen.has(r.username) && !!seen.add(r.username);
+  const waiting = rows.filter((r) => r.reply === "ask" && r.hasTree && once(r)).reverse().map(slim); // 먼저 부탁한 사람부터
+  return { waiting, done: rows.filter((r) => r.reply === "done").map(slim), maybe: same.filter(once).map(slim) };
+}
+
+/** 이름이 같은 회원이 그 친구가 맞는지 주인이 골랐어요. 맞으면 그 사람 편지로 잇고, 아니면 다시 안 물어봐요 */
+export async function settleMatch(me: string, username: string, yes: boolean): Promise<boolean> {
+  const m = (await listReplies(me)).maybe.find((x) => x.username === username);
+  if (!m) return false;
+  if (!usingPostgres) {
+    for (const l of await readAll<SavedLetter>(`letters/${me}/`))
+      if (!l.fromUser && !l.reply && l.from === m.nickname) await writeJSON(`letters/${me}/${l.id}.json`, { ...l, ...(yes ? { fromUser: username, reply: "ask" } : { reply: "no" }) });
+    return true;
+  }
+  const sql = await db();
+  await sql`
+    UPDATE letters SET from_user = ${yes ? username : null}, reply = ${yes ? "ask" : "no"}
+    WHERE owner = ${me} AND from_user IS NULL AND reply IS NULL AND from_name = ${m.nickname}`;
+  return true;
 }
 
 /** 로그인 안 하고 쓴 편지를 방금 가입한 사람의 편지로 이어요 */

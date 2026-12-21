@@ -23,7 +23,7 @@ async function state(username: string, hasTree: boolean) {
   const friend: MalangFriend = isMalangFriend(m.friend) && friends.has(m.friend) ? m.friend : "mochi";
   // 꾸미기: 저장된 "plain" 은 예전 기본값이라 🎅 산타 모자로 보여 줘요. 직접 '없음'을 고르면 "none" 으로 저장해요
   const acc: MalangAcc = m.acc === ACC_NONE ? "plain" : isMalangAcc(m.acc) && m.acc !== "plain" && accs.has(m.acc) ? m.acc : DEFAULT_ACC;
-  return { friend, acc, metrics, unlockedFriends: [...friends], unlockedAccs: [...accs], replies: r.waiting, replied: r.done };
+  return { friend, acc, metrics, unlockedFriends: [...friends], unlockedAccs: [...accs], replies: r.waiting, replied: r.done, maybe: r.maybe };
 }
 
 export async function GET() {

@@ -46,6 +46,7 @@ function MissionBook({ onClose }: { onClose: () => void }) {
     if (m.id === "reply1") { // 기다리는 친구가 있을 때만 할 수 있어요
       const r = mine?.replies[0];
       return r ? <Link className="btn small" href={`/tree/${r.username}?write=1`} onClick={() => { track.act("reply"); onClose(); }}>💌 {r.nickname}님에게 답장</Link>
+        : mine?.maybe.length ? (tree?.isOwner && tree.onInbox ? <button type="button" className="btn small" onClick={() => { onClose(); tree.onInbox?.(); }}>📬 편지함 보기</button> : <Link className="btn small" href={`/tree/${mine.user}?inbox=1`}>📬 편지함 보기</Link>)
         : <span className="mb-wait">답장을 기다리는 친구가 생기면 할 수 있어요</span>;
     }
     const cls = `btn small ${m === next ? "" : "ghost"}`;

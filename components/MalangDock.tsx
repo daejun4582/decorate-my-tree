@@ -28,13 +28,13 @@ const SIZE_SCALE: Record<Size, number> = { small: 0.75, normal: 1, big: 1.35 };
 /** 내가 고른 말랑이 자리: 0~1 비율 (fx 0 = 오른쪽 끝, fy 0 = 맨 아래). 화면 크기가 달라도 비슷한 곳에 있어요 */
 type Pos = { fx: number; fy: number };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-type State = { user: string | null; friend: MalangFriend; acc: MalangAcc; metrics: MalangMetrics; friends: MalangFriend[]; accs: MalangAcc[]; kakaoLinked: boolean; replies: ReplyAsk[]; replied: ReplyAsk[] };
+type State = { user: string | null; friend: MalangFriend; acc: MalangAcc; metrics: MalangMetrics; friends: MalangFriend[]; accs: MalangAcc[]; kakaoLinked: boolean; replies: ReplyAsk[]; replied: ReplyAsk[]; maybe: ReplyAsk[] };
 /** 편지를 써 준 친구 (아이디, 닉네임, 쓴 때) */
 type Wrote = { u: string; n: string; t: number };
 type Action = { label: string; run?: () => void; href?: string };
 /** guide = 다음 할 일·선물 말풍선: 저절로 안 사라지고 ✕ 로 닫아요 */
 type Bubble = { text: string; action?: Action; more?: Action; gifts?: MalangReward[]; then?: string; guide?: boolean };
-const GUEST: State = { user: null, friend: "mochi", acc: DEFAULT_ACC, metrics: EMPTY_METRICS, friends: BASE_FRIENDS, accs: BASE_ACCS, kakaoLinked: true, replies: [], replied: [] };
+const GUEST: State = { user: null, friend: "mochi", acc: DEFAULT_ACC, metrics: EMPTY_METRICS, friends: BASE_FRIENDS, accs: BASE_ACCS, kakaoLinked: true, replies: [], replied: [], maybe: [] };
 
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 const local = {
@@ -174,7 +174,7 @@ export default function MalangDock() {
     if (!s.user || m.id === "signup") return { label: "🎄 가입하기", href: "/signup" };
     // 트리가 있어야 링크도 보낼 수 있어요
     if (m.id === "tree" || ((m.id === "share" || m.id === "receive1") && !s.metrics.tree)) return { label: "🎨 트리 꾸미기", href: "/edit" };
-    if (m.id === "reply1") return s.replies[0] ? replyAction(s.replies[0]) : { label: "🔗 링크 더 보내기", run: () => router.push(`/tree/${s.user}?share=1`) };
+    if (m.id === "reply1") return s.replies[0] ? replyAction(s.replies[0]) : s.maybe.length ? inboxAction() : { label: "🔗 링크 더 보내기", run: () => router.push(`/tree/${s.user}?share=1`) };
     if (m.id === "write1") return t && !t.isOwner && t.onWrite ? { label: "💌 편지 쓰기", run: () => treeRef.current?.onWrite?.() } : { label: m.todo, href: "/friends" };
     return { label: m.todo, run: () => { const o = treeRef.current; if (o?.isOwner && o.onShare) o.onShare(); else router.push(`/tree/${s.user}?share=1`); } };
   };
@@ -243,6 +243,8 @@ export default function MalangDock() {
   };
   /** 나를 기다리는 친구 트리로 가서 편지 창 열기 */
   const replyAction = (r: { username: string; nickname: string }): Action => ({ label: `💌 ${r.nickname}님에게 답장`, run: () => { track.act("reply"); router.push(`/tree/${r.username}?write=1`); } });
+  /** 내 편지함 열기 */
+  const inboxAction = (): Action => ({ label: "📬 편지함 보기", run: () => { const o = treeRef.current; if (o?.isOwner && o.onInbox) o.onInbox(); else router.push(`/tree/${stRef.current.user}?inbox=1`); } });
   /** 가입하러 가기. 누르면 '답장 받기'를 고른 거예요 → 가입하면 load() 가 친구에게 알려 줘요 */
   const askAction = (w: Wrote): Action => ({ label: "💌 답장 받을 트리 만들기", run: () => {
     track.act("replyask"); local.set("malangReply", { ...w, t: Date.now() }); closeScene(); router.push("/signup");
@@ -292,12 +294,14 @@ export default function MalangDock() {
         else local.set("malangReplyName", want.n);
       }
     }
-    const next: State = { user: d.user, friend: d.friend, acc: d.acc, metrics: d.metrics, friends: d.unlockedFriends, accs: d.unlockedAccs, kakaoLinked: d.kakaoLinked !== false, replies: d.replies ?? [], replied: d.replied ?? [] };
+    const next: State = { user: d.user, friend: d.friend, acc: d.acc, metrics: d.metrics, friends: d.unlockedFriends, accs: d.unlockedAccs, kakaoLinked: d.kakaoLinked !== false, replies: d.replies ?? [], replied: d.replied ?? [], maybe: d.maybe ?? [] };
     // 방금 쓴 편지가 답장이었으면 → 다음으로 기다리는 친구까지 바로 이어 줘요
     const answered = did?.kind === "wrote" && stRef.current.replies.some((x) => x.username === did.user);
     const nextAsk = answered ? next.replies[0] : undefined;
-    const nextText = nextAsk && `다음은 ${nextAsk.nickname}님이 답장을 기다려요!${next.replies.length > 1 ? ` (${next.replies.length}명 남았어요)` : ""}`;
-    stRef.current = next; malangBus.setMine(next.user ? { user: next.user, metrics: next.metrics, replies: next.replies, replied: next.replied } : null);
+    const nextText = nextAsk && `다음은 ${nextAsk.nickname}님이 답장을 기다려요!${next.replies.length > 1 ? ` (${next.replies.length}명 남았어요)` : ""}`
+      || (answered && next.maybe.length ? `답장할 수 있는 친구가 ${next.maybe.length}명 더 있어요!` : undefined);
+    const nextAct = nextAsk ? replyAction(nextAsk) : nextText ? inboxAction() : undefined;
+    stRef.current = next; malangBus.setMine(next.user ? { user: next.user, metrics: next.metrics, replies: next.replies, replied: next.replied, maybe: next.maybe } : null);
     malangHearts.setUnlocked(next.metrics.replied > 0);
     // 창(편지·공유)이 열려 있으면 나중에 알려 줘요
     if (!did && document.querySelector(".modal-bg")) { setSt(next); return; }
@@ -339,7 +343,7 @@ export default function MalangDock() {
         show({
           text: `🎉 ${lead} ${who}`, guide: true,
           gifts,
-          then: nextText ?? nm?.hint, action: nextAsk ? replyAction(nextAsk) : nm ? actionFor(nm) : undefined,
+          then: nextText ?? nm?.hint, action: nextAct ?? (nm ? actionFor(nm) : undefined),
           more: fs.length || as.length ? { label: "바꿔 보기", run: () => setOpen(true) } : undefined,
         });
         told = true;
@@ -351,7 +355,7 @@ export default function MalangDock() {
     }
     if (did && !told && !sceneRef.current) {
       engineRef.current?.bounce(0.14);
-      if (answered) show(nextAsk ? { text: `답장을 달았어요! ${nextText}`, action: replyAction(nextAsk), guide: true }
+      if (answered) show(nextText ? { text: `답장을 달았어요! ${nextText}`, action: nextAct, guide: true }
         : { text: "답장을 달았어요! 기다리던 친구에게 모두 답장했어요 🎉", action: { label: "🏠 내 트리로", href: `/tree/${d.user}` }, guide: true });
       else if (did.kind === "wrote") show({ text: `편지를 달았어요! ${did.to}님이 크리스마스에 열어 볼 거예요 💌${nm ? ` ${nm.hint}` : ""}`, action: nm ? actionFor(nm) : { label: "💌 다른 친구에게도 쓰기", href: "/friends" }, guide: true });
       else show({ text: nm && nm.id !== "receive1" ? `링크를 보냈어요! ${nm.hint}` : "링크를 보냈어요! 편지가 오면 제가 알려 줄게요 💌", action: nm && nm.id !== "receive1" ? actionFor(nm) : undefined, guide: true });
@@ -382,6 +386,19 @@ export default function MalangDock() {
         gifts: next.metrics.replied ? undefined : [{ kind: "fx", id: "hearts" }],
         main: { label: "💌 답장 쓰기", run: () => { seenIt(); replyAction(who).run!(); } },
         later: { label: "나중에 쓸래요 (편지함에 있어요)", run: seenIt },
+      }, 900);
+    }
+    // 로그인 없이 쓴 편지인데 이름이 같은 회원을 찾았으면 한 번만 알려 줘요 (맞는지는 편지함에서 직접 골라요)
+    const maybeKey = `malangMaybeSeen:${d.user}`, oldMaybe = local.get<string[]>(maybeKey, []);
+    const found = next.maybe.filter((x) => !oldMaybe.includes(x.username));
+    if (found.length && !told && !sceneRef.current && tourRef.current === null && ["/", "/friends", `/tree/${d.user}`].includes(location.pathname)) {
+      const who = found[0], seenIt = () => { local.set(maybeKey, next.maybe.map((x) => x.username)); closeScene(); };
+      openScene({
+        title: "답장해 볼까요?",
+        text: `편지를 써 준 ${found.length > 1 ? `${who.nickname}님 등 ${found.length}명과` : `${who.nickname}님과`} 이름이 같은 트리를 찾았어요. 그 친구가 맞는지 보고 답장을 달아 주세요!${next.metrics.replied ? "" : " 첫 답장을 쓰면 저를 만질 때 하트가 퐁퐁 나와요."}`,
+        gifts: next.metrics.replied ? undefined : [{ kind: "fx", id: "hearts" }],
+        main: { label: "📬 편지함 보기", run: () => { seenIt(); inboxAction().run!(); } },
+        later: { label: "나중에 볼래요 (편지함에 있어요)", run: seenIt },
       }, 900);
     }
     local.set(seenKey, now);
@@ -659,7 +676,7 @@ export default function MalangDock() {
   const explainLock = (kind: MalangReward["kind"], id: string) => {
     const m = st.user ? missionFor(kind, id) : MALANG_MISSIONS[0];
     malangSound.ui(); setOpen(false);
-    if (m) show({ text: st.user ? (m.id === "reply1" && !st.replies.length ? "답장을 기다리는 친구가 생기면 편지함에서 답장해 주세요. 그럼 하트가 퐁퐁 나와요!" : m.hint) : "가입하면 저를 데려가고 다른 친구들도 만날 수 있어요!", action: actionFor(m), guide: true });
+    if (m) show({ text: st.user ? (m.id === "reply1" && !st.replies.length && !st.maybe.length ? "답장을 기다리는 친구가 생기면 편지함에서 답장해 주세요. 그럼 하트가 퐁퐁 나와요!" : m.hint) : "가입하면 저를 데려가고 다른 친구들도 만날 수 있어요!", action: actionFor(m), guide: true });
   };
 
   return (
