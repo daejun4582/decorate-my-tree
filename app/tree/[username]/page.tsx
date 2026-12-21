@@ -12,6 +12,7 @@ import { pushRecent } from "@/lib/recent";
 import { malangBus, useMalangShared } from "@/lib/malangBus";
 import { QuestSteps } from "@/components/MalangQuest";
 import MissionButton from "@/components/MissionBook";
+import TreeMenu from "@/components/TreeMenu";
 import ShareSheet from "@/components/ShareSheet";
 import { PAPERS, getPaper } from "@/lib/papers";
 import type { PublicLetter, TreeConfig } from "@/lib/types";
@@ -36,6 +37,7 @@ export default function TreePage() {
   const [reading, setReading] = useState<PublicLetter | null>(null);
   const [inbox, setInbox] = useState(false);
   const [toast, setToast] = useState("");
+  const [touched, setTouched] = useState(false); // 트리를 만져 봤으면 휴대폰에선 아래 안내를 치워요
 
   const [friend, setFriend] = useState<{ loggedIn: boolean; saved: boolean }>({ loggedIn: false, saved: false });
 
@@ -145,33 +147,50 @@ export default function TreePage() {
   const questing = isOwner && everShared === false; // 마지막 미션(링크 보내기)이 남았어요
 
   return (
-    <main className="stage">
+    <main className="stage" onPointerDown={(e) => { if ((e.target as HTMLElement).tagName === "CANVAS") setTouched(true); }}>
       <TreeScene tree={tree} letters={letters} mode="view" onLetterClick={setReading} />
 
       <header className="topbar">
         <div>
           <h1>{tree.title}</h1>
           <div className="meta">
-            {showCount ? <>💌 편지 <b>{letters.length}</b>통이 달렸어요</> : <>💌 {owner.nickname}에게 편지를 달아주세요</>}
-            {!canRead && <> · 🎄 D-{dd}</>}
+            <span className="only-wide">
+              {showCount ? <>💌 편지 <b>{letters.length}</b>통이 달렸어요</> : <>💌 {owner.nickname}에게 편지를 달아주세요</>}
+              {!canRead && <> · 🎄 D-{dd}</>}
+            </span>
+            <span className="only-phone">
+              {showCount ? <>💌 <b>{letters.length}</b>통</> : <>💌 편지를 달아 주세요</>}
+              {!canRead && <> · 🎄 D-{dd}</>}
+            </span>
           </div>
-          {isOwner && <MissionButton />}
+          {isOwner && <div className="only-wide"><MissionButton /></div>}
         </div>
+        {/* 휴대폰에선 꼭 필요한 버튼 하나만 밖에 두고 나머지는 ☰ 안에 (only-wide / only-phone) */}
         <div className="actions">
           {isOwner ? (
             <>
-              <Link className="btn small ghost" href="/edit">🎨 꾸미기</Link>
-              <Link className="btn small ghost" href="/friends">🔍 친구 찾기</Link>
+              <Link className="btn small ghost only-wide" href="/edit">🎨 꾸미기</Link>
+              <Link className="btn small ghost only-wide" href="/friends">🔍 친구 찾기</Link>
               <button className="btn small ghost" onClick={() => setInbox(true)}>📬 편지함</button>
-              <Link className="btn small ghost" href="/account">👤 내 계정</Link>
+              <Link className="btn small ghost only-wide" href="/account">👤 내 계정</Link>
+              <TreeMenu>
+                <MissionButton />
+                <Link href="/edit">🎨 트리 꾸미기</Link>
+                <Link href="/friends">🔍 친구 찾기</Link>
+                <Link href="/account">👤 내 계정</Link>
+              </TreeMenu>
             </>
           ) : (
             <>
-              <button className="btn small ghost" onClick={toggleFriend} aria-pressed={friend.saved}>
+              <button className="btn small ghost only-wide" onClick={toggleFriend} aria-pressed={friend.saved}>
                 {friend.saved ? "★ 내 친구" : "⭐ 친구 추가"}
               </button>
-              <Link className="btn small ghost" href="/friends">🔍 친구 찾기</Link>
+              <Link className="btn small ghost only-wide" href="/friends">🔍 친구 찾기</Link>
               <Link className="btn small ghost" href="/">🎄 나도 만들기</Link>
+              <TreeMenu>
+                <button type="button" onClick={toggleFriend} aria-pressed={friend.saved}>{friend.saved ? "★ 내 친구 (누르면 빼기)" : "⭐ 친구 추가"}</button>
+                <Link href="/friends">🔍 친구 찾기</Link>
+              </TreeMenu>
             </>
           )}
         </div>
@@ -179,7 +198,7 @@ export default function TreePage() {
 
       <footer className="bottombar">
         {questing ? <QuestSteps done={2} /> : (
-          <div className="hint">
+          <div className={`hint ${touched ? "seen" : ""}`}>
             {isOwner
               ? canRead ? "🎅 메리 크리스마스! 편지를 눌러 읽어보세요" : `편지는 크리스마스(D-${dd})에 열어볼 수 있어요`
               : <><span className="only-mouse">장식에 마우스를 올려보세요 · 드래그해서 돌려보기</span><span className="only-touch">장식을 눌러보세요 · 손가락으로 밀어서 돌려보기</span></>}

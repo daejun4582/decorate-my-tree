@@ -184,6 +184,12 @@ export default function MalangDock() {
       if (sessionStorage.getItem(k)) return false;
       sessionStorage.setItem(k, "1");
     } catch { return false; }
+    // 휴대폰 트리 화면에는 같은 일을 하는 큰 버튼이 이미 있어요 → 트리를 가리지 않게 짧은 말만
+    if (t && matchMedia("(max-width: 600px)").matches) {
+      const short = !t.isOwner ? `${t.ownerNickname}님에게 편지 한 통 어때요? 💌`
+        : m.id === "share" ? "링크를 보내면 말랑 친구 3명이 와요!" : m.id === "receive1" ? "링크를 보내면 편지가 와요 💌" : "";
+      if (short) { say(short, 4); return true; }
+    }
     return showGuide(m);
   };
 
@@ -405,7 +411,8 @@ export default function MalangDock() {
         hello = setTimeout(() => {
           const st0 = stRef.current, t = treeRef.current;
           if (bubbleRef.current?.guide || tourRef.current !== null || sceneRef.current || document.querySelector(".modal-bg")) return;
-          if (!st0.user && t && !t.isOwner) show({ text: `안녕! 여기는 ${t.ownerNickname}님의 트리예요 🎄 편지를 써서 장식으로 달아 주세요!`, action: { label: "💌 편지 쓰기", run: () => treeRef.current?.onWrite?.() }, guide: true });
+          if (t && !t.isOwner && matchMedia("(max-width: 600px)").matches) say(`${t.ownerNickname}님의 트리에 왔어요!`, 4); // 편지 달기 버튼은 화면에 크게 있어요
+          else if (!st0.user && t && !t.isOwner) show({ text: `안녕! 여기는 ${t.ownerNickname}님의 트리예요 🎄 편지를 써서 장식으로 달아 주세요!`, action: { label: "💌 편지 쓰기", run: () => treeRef.current?.onWrite?.() }, guide: true });
           else if (!st0.user && location.pathname === "/") say("안녕! 저를 꾹 눌러 보세요!", 4); // 만들기 버튼은 화면에 크게 있어요
           else if (!st0.user && !/^\/(login|signup|welcome|forgot)/.test(location.pathname)) show({ text: "안녕! 저는 말랑산타예요. 꾹 눌러 보세요! 가입하면 저를 데려갈 수 있어요", action: { label: "🎄 가입하기", href: "/signup" } }, 9);
           else if (t && !t.isOwner) show({ text: `${t.ownerNickname}님의 트리에 왔어요! 🎄`, action: { label: "💌 편지 쓰기", run: () => treeRef.current?.onWrite?.() } }, 8);
