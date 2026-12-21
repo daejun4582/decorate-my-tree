@@ -2,7 +2,9 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { currentUsername, isAdmin } from "@/lib/auth";
+import { adminStats } from "@/lib/db";
 import AdminResetForm from "./AdminResetForm";
+import AdminStats from "./AdminStats";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "운영자", robots: { index: false, follow: false } };
@@ -10,8 +12,10 @@ export const metadata: Metadata = { title: "운영자", robots: { index: false, 
 export default async function AdminPage() {
   const me = await currentUsername();
   if (!isAdmin(me)) notFound();
+  const stats = await adminStats();
   return (
-    <main className="center">
+    <main className="center admin">
+      <AdminStats s={stats} />
       <AdminResetForm admin={me!} />
     </main>
   );

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { currentUsername, getUser } from "@/lib/auth";
 import { getTree, listLetters } from "@/lib/db";
 import { ornamentOf } from "@/lib/ornaments";
+import { santaLetter } from "@/lib/santa";
 import { DEFAULT_TREE, openDate, sanitizeTree } from "@/lib/types";
 
 export async function GET(_: Request, { params }: { params: Promise<{ username: string }> }) {
@@ -22,7 +23,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ username: 
   // 편지 내용은 트리 주인만, 크리스마스 당일부터 볼 수 있어요
   const now = Date.now(), canRead = isOwner && now >= opens.getTime();
   const hideNames = !isOwner && tree.hideCount; // 숨기기를 켜면 누가 썼는지도 안 보내요
-  const letters = rawLetters.map((l) => ({
+  // 의문의 산타 편지는 맨 뒤에 (친구 편지가 좋은 자리를 먼저 잡게)
+  const letters = (user.hasTree ? [...rawLetters, santaLetter(user)] : rawLetters).map((l) => ({
     id: l.id, paper: l.paper, size: l.size, createdAt: l.createdAt, ornament: ornamentOf(l),
     from: hideNames ? "" : l.from,
     // 편지마다 열리는 날이 따로 있어요 (작년에 받은 편지는 계속 읽을 수 있게)

@@ -370,3 +370,40 @@ export async function malangCounts(username: string): Promise<{ wrote: number; r
       (SELECT count(*) FROM malang WHERE referred_by = ${username})::int AS invited`) as { wrote: number; received: number; saved: number; invited: number }[];
   return r;
 }
+
+// ── 운영자 현황판 (숫자만) ────────────────────────────────────
+export type AdminStats = {
+  users: number; trees: number; letters: number; treesWithLetters: number; shared: number; invited: number;
+  days: { day: string; users: number; letters: number }[]; // 최근 7일, 오늘부터 (한국 시간)
+};
+
+export async function adminStats(): Promise<AdminStats> {
+  const kst = (t: number) => new Date(t + 9 * 3600_000).toISOString().slice(0, 10);
+  const days = Array.from({ length: 7 }, (_, i) => kst(Date.now() - i * 864e5));
+  if (!usingPostgres) {
+    const users = await readAll<User>("users/"), malang = await readAll<MalangRec>("malang/");
+    const byTree = await Promise.all(users.map((u) => readAll<Letter>(`letters/${u.username}/`)));
+    const letters = byTree.flat(), on = (l: { createdAt: string }[], day: string) => l.filter((x) => kst(Date.parse(x.createdAt)) === day).length;
+    return {
+      users: users.length, trees: users.filter((u) => u.hasTree).length, letters: letters.length,
+      treesWithLetters: byTree.filter((l) => l.length).length,
+      shared: malang.filter((m) => m.shared).length, invited: malang.filter((m) => m.referredBy).length,
+      days: days.map((day) => ({ day, users: on(users, day), letters: on(letters, day) })),
+    };
+  }
+  const sql = await db();
+  const from = `${days[6]}T00:00:00+09:00`;
+  const [[t], u, l] = await Promise.all([
+    sql`SELECT
+      (SELECT count(*) FROM users)::int AS users,
+      (SELECT count(*) FROM users WHERE has_tree)::int AS trees,
+      (SELECT count(*) FROM letters)::int AS letters,
+      (SELECT count(DISTINCT owner) FROM letters)::int AS "treesWithLetters",
+      (SELECT count(*) FROM malang WHERE shared)::int AS shared,
+      (SELECT count(*) FROM malang WHERE referred_by IS NOT NULL)::int AS invited`,
+    sql`SELECT to_char(created_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS day, count(*)::int AS n FROM users WHERE created_at >= ${from}::timestamptz GROUP BY 1`,
+    sql`SELECT to_char(created_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS day, count(*)::int AS n FROM letters WHERE created_at >= ${from}::timestamptz GROUP BY 1`,
+  ]) as [Omit<AdminStats, "days">[], { day: string; n: number }[], { day: string; n: number }[]];
+  const n = (rows: { day: string; n: number }[], day: string) => rows.find((r) => r.day === day)?.n ?? 0;
+  return { ...t, days: days.map((day) => ({ day, users: n(u, day), letters: n(l, day) })) };
+}

@@ -217,7 +217,7 @@ export default function MalangDock() {
     const s = stRef.current, t = treeRef.current;
     const pool: string[] = [...ddayLines(dday), ...timeLines()];
     if (!s.user) pool.push("가입하면 저를 데려갈 수 있어요!", "저 말고도 친구가 5명 더 있어요. 궁금하죠?");
-    if (t?.isOwner) pool.push(t.letterCount ? `벌써 편지가 ${t.letterCount}통! 인기쟁이네요` : "링크를 보내면 친구들이 편지를 달아 줘요");
+    if (t?.isOwner) pool.push(t.letterCount ? `벌써 편지가 ${t.letterCount}통! 인기쟁이네요` : "링크를 보내면 친구들이 편지를 달아 줘요", "빨간 옷 입은 분이 편지를 달고 갔던데... 누구였을까요? 🎅");
     if (t && !t.isOwner) pool.push(`${t.ownerNickname}에게 편지 한 통 어때요?`, "장식에 마우스를 올리면 누가 썼는지 보여요");
     if (pathname === "/edit") pool.push("트리 진짜 예쁘다~", "트리 밑에 선물 상자 놓아 봐요!");
     if (pathname === "/friends") pool.push("친구 트리에 편지 써 주면 엄청 좋아할 거예요");

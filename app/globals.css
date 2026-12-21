@@ -420,6 +420,23 @@ body:has(.modal-bg) .malang-dock { z-index: 5; } /* 편지·공유 창이 열리
   .malang-dock .santa-say.guide { max-width: min(250px, calc(100vw - 32px)); }
 }
 
+/* 📊 운영자 현황판 (/admin) */
+.admin { align-content: center; gap: 20px; }
+.admin-stats { max-width: 460px; }
+.admin-stats h2 { font-size: 18px; margin: 22px 0 8px; }
+.as-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.as-cards div { padding: 12px 14px; border-radius: 14px; background: #f6edf9; }
+.as-cards dt { font-size: 13px; color: #6f6475; }
+.as-cards dd { margin: 0; font-family: var(--font-title); font-size: 30px; font-variant-numeric: tabular-nums; }
+.as-cards small { display: block; font-size: 13px; color: #2a7d45; }
+.admin-stats table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.admin-stats th { width: 20%; text-align: left; font-weight: 400; color: #6f6475; padding: 5px 0; }
+.admin-stats td { width: 40%; }
+.admin-stats td i { display: inline-block; height: 10px; border-radius: 99px; margin-right: 6px; }
+.admin-stats .u { background: #8a7be0; } .admin-stats .l { background: var(--red); }
+.admin-stats ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.admin-stats li { display: flex; justify-content: space-between; gap: 10px; }
+
 /* 🏆 미션 도감 (components/MissionBook.tsx) */
 .mission-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; margin-top: 8px; padding: 0 14px; border: 0; border-radius: 999px; background: #ffd34d; color: #3a2f52; font-family: var(--font-title); font-size: 14px; cursor: pointer; }
 .mission-btn b { font-weight: 400; font-variant-numeric: tabular-nums; }

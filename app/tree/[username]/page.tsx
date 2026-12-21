@@ -7,6 +7,7 @@ import TreeScene from "@/components/TreeScene";
 import ModelThumb from "@/components/ModelThumb";
 import { LETTER_ORNAMENTS } from "@/lib/ornaments";
 import { LETTER_SIZES } from "@/lib/types";
+import { SANTA_ID } from "@/lib/santa";
 import { pushRecent } from "@/lib/recent";
 import { malangBus, useMalangShared } from "@/lib/malangBus";
 import { QuestSteps } from "@/components/MalangQuest";
@@ -65,7 +66,7 @@ export default function TreePage() {
     malangBus.setTree({
       ownerNickname: data.owner.nickname,
       isOwner: data.isOwner,
-      letterCount: data.letters.length,
+      letterCount: data.letters.filter((l) => l.id !== SANTA_ID).length,
       canRead: data.canRead,
       dday: dDay(data.openDate),
       onWrite: () => setWriting(true),
@@ -387,7 +388,7 @@ function ReadLetter({ letter, isOwner, canRead, to, dd, onClose, onDelete }: { l
           </div>
           <div className="from">From. {letter.from || "비밀 🤫"}</div>
         </div>
-        {isOwner && <button type="button" className="letter-del" onClick={onDelete}>이 편지 지우기</button>}
+        {isOwner && letter.id !== SANTA_ID && <button type="button" className="letter-del" onClick={onDelete}>이 편지 지우기</button>}
       </div>
     </div>
   );
