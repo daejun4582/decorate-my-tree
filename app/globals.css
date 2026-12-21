@@ -455,6 +455,8 @@ body:has(.modal-bg) .malang-dock { z-index: 5; } /* 편지·공유 창이 열리
 .admin-stats td { width: 40%; }
 .admin-stats td i { display: inline-block; height: 10px; border-radius: 99px; margin-right: 6px; }
 .admin-stats .u { background: #8a7be0; } .admin-stats .l { background: var(--red); }
+.admin-stats .as-link th:first-child { width: 56%; } .admin-stats .as-link td, .admin-stats .as-link thead th { width: 22%; }
+.as-note { margin: 6px 0 0; font-size: 13px; color: #6f6475; word-break: keep-all; }
 .admin-stats ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 .admin-stats li { display: flex; justify-content: space-between; gap: 10px; }
 

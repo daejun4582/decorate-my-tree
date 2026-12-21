@@ -39,12 +39,25 @@ export default function AdminStats({ s }: { s: Stats }) {
         </tbody>
       </table>
 
+      <h2>링크 공유</h2>
+      <table className="as-link">
+        <thead><tr><th scope="col">단계</th><th scope="col">오늘</th><th scope="col">전체</th></tr></thead>
+        <tbody>
+          {([
+            ["링크를 보냄", s.link.share.today, s.link.share.total],
+            ["친구가 링크를 엶", s.link.open.today, s.link.open.total],
+            ["그 링크로 편지를 씀", s.link.letter.today, s.link.letter.total],
+            ["그 링크로 가입함", s.invitedToday, s.invited],
+          ] as const).map(([k, a, b]) => <tr key={k}><th scope="row">{k}</th><td>{a.toLocaleString()}</td><td>{b.toLocaleString()}</td></tr>)}
+        </tbody>
+      </table>
+      <p className="as-note">가입은 처음부터, 나머지 셋은 2026년 12월 21일부터 센 횟수예요. 보냄은 공유 창에서 버튼을 누른 횟수예요.</p>
+
       <h2>어디까지 했나요</h2>
       <ul>
         <li>가입한 사람 중 트리를 만든 사람 <b>{pct(s.trees, s.users)}</b></li>
         <li>트리를 만든 사람 중 링크를 보낸 사람 <b>{pct(s.shared, s.trees)}</b></li>
         <li>트리 중 편지를 받은 트리 <b>{pct(s.treesWithLetters, s.trees)}</b></li>
-        <li>친구 링크로 들어와 가입한 사람 <b>{s.invited.toLocaleString()}명</b></li>
       </ul>
     </section>
   );

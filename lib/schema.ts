@@ -60,6 +60,14 @@ CREATE TABLE IF NOT EXISTS kakao (
   username   text NOT NULL UNIQUE REFERENCES users(username) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- 링크 공유 횟수 (날짜별 숫자만, 누구인지는 저장하지 않아요)
+CREATE TABLE IF NOT EXISTS stats (
+  day        date NOT NULL,                    -- 한국 날짜
+  key        text NOT NULL,                    -- share 보내기 / open 링크 열기 / letter 링크로 와서 편지
+  n          integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, key)
+);
 `;
 
 /** 이미 만들어진 DB에 나중에 추가한 칼럼들 (여러 번 실행해도 안전) */
@@ -67,7 +75,8 @@ export const MIGRATIONS = [
   "ALTER TABLE letters ADD COLUMN IF NOT EXISTS size real NOT NULL DEFAULT 1",
   "ALTER TABLE letters ADD COLUMN IF NOT EXISTS from_user text",
   "ALTER TABLE users ADD COLUMN IF NOT EXISTS pw_changed_at timestamptz",
-  "CREATE TABLE IF NOT EXISTS schema_v2 (at timestamptz NOT NULL DEFAULT now())", // 여기까지 끝났다는 표시 (맨 마지막)
+  "CREATE TABLE IF NOT EXISTS schema_v2 (at timestamptz NOT NULL DEFAULT now())",
+  "CREATE TABLE IF NOT EXISTS schema_v3 (at timestamptz NOT NULL DEFAULT now())", // 여기까지 끝났다는 표시 (맨 마지막)
 ];
-/** 이 테이블이 있으면 스키마·마이그레이션이 다 끝난 거예요 (새 표·칼럼을 추가하면 schema_v3 처럼 올려요) */
-export const SCHEMA_MARKER = "public.schema_v2";
+/** 이 테이블이 있으면 스키마·마이그레이션이 다 끝난 거예요 (새 표·칼럼을 추가하면 schema_v4 처럼 올려요) */
+export const SCHEMA_MARKER = "public.schema_v3";

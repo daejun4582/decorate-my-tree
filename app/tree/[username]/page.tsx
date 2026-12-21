@@ -28,6 +28,11 @@ type Data = {
 
 const dDay = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000));
 
+/** 운영자 현황판용 횟수만 올려요 (누구인지는 안 보내요). 실패해도 괜찮아요 */
+const count = (key: "share" | "open" | "letter") =>
+  void fetch("/api/stat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }), keepalive: true }).catch(() => {});
+const refKey = (username: string) => `refOpen:${username}`;
+
 export default function TreePage() {
   const { username } = useParams<{ username: string }>();
   const [data, setData] = useState<Data | null>(null);
@@ -59,7 +64,15 @@ export default function TreePage() {
   }, [username]);
   useEffect(() => void load(), [load]);
   useEffect(() => {
-    if (data && !data.isOwner) pushRecent({ username: data.owner.username, nickname: data.owner.nickname });
+    if (!data || data.isOwner) return;
+    pushRecent({ username: data.owner.username, nickname: data.owner.nickname });
+    // 주인이 보낸 링크(?ref=)로 들어왔으면 한 번만 세요 (새로고침은 안 세요)
+    if (!new URLSearchParams(location.search).has("ref")) return;
+    try {
+      if (sessionStorage.getItem(refKey(data.owner.username))) return;
+      sessionStorage.setItem(refKey(data.owner.username), "1");
+    } catch { return; }
+    count("open");
   }, [data]);
 
   // 말랑 비서에게 지금 트리 정보를 알려 줘요 (말풍선·버튼에 써요)
@@ -102,6 +115,7 @@ export default function TreePage() {
   const sharedRef = useRef<Promise<unknown> | null>(null);
   const markShared = () => {
     if (!data?.isOwner) return;
+    count("share");
     sharedRef.current = fetch("/api/malang", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: true }) })
       .catch(() => {});
   };
@@ -219,6 +233,7 @@ export default function TreePage() {
           onDone={async () => {
             setWriting(false);
             flash("💌 편지를 달았어요!");
+            try { if (sessionStorage.getItem(refKey(owner.username))) count("letter"); } catch { /* 괜찮아요 */ }
             await load();
             malangBus.did({ kind: "wrote", to: owner.nickname }); // 말랑이가 선물과 다음 할 일을 알려 줘요
           }}

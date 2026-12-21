@@ -39,8 +39,12 @@ async function db() {
       .split(";")
       .map((s) => s.trim())
       .filter(Boolean);
-    for (const s of statements) await sqlFn!.query(s);
-    for (const m of MIGRATIONS) await sqlFn!.query(m);
+    const run = async () => {
+      for (const s of statements) await sqlFn!.query(s);
+      for (const m of MIGRATIONS) await sqlFn!.query(m);
+    };
+    // 배포 직후 서버 여러 대가 동시에 표를 만들면 하나가 실패할 수 있어요 → 잠깐 뒤 한 번 더 (여러 번 실행해도 안전)
+    await run().catch(async () => { await new Promise((r) => setTimeout(r, 400)); await run(); });
   })().catch((e) => {
     schemaReady = null; // 실패하면 다음 요청 때 다시 시도
     throw e;
@@ -374,36 +378,62 @@ export async function malangCounts(username: string): Promise<{ wrote: number; r
 // ── 운영자 현황판 (숫자만) ────────────────────────────────────
 export type AdminStats = {
   users: number; trees: number; letters: number; treesWithLetters: number; shared: number; invited: number;
+  invitedToday: number;
+  link: Record<StatKey, { total: number; today: number }>; // 링크 보내기·열기·편지 횟수
   days: { day: string; users: number; letters: number }[]; // 최근 7일, 오늘부터 (한국 시간)
 };
 
+/** 링크 공유 횟수: share 보내기 / open 친구가 링크 열기 / letter 그 링크로 와서 편지 쓰기 */
+export const STAT_KEYS = ["share", "open", "letter"] as const;
+export type StatKey = (typeof STAT_KEYS)[number];
+type StatRow = { day: string; key: string; n: number };
+const kstDay = (t = Date.now()) => new Date(t + 9 * 3600_000).toISOString().slice(0, 10);
+
+export async function bumpStat(key: StatKey): Promise<void> {
+  const day = kstDay();
+  if (!usingPostgres) {
+    const f = `stats/${day}_${key}.json`;
+    return writeJSON(f, { day, key, n: ((await readJSON<StatRow>(f))?.n ?? 0) + 1 });
+  }
+  const sql = await db();
+  await sql`INSERT INTO stats (day, key, n) VALUES (${day}, ${key}, 1) ON CONFLICT (day, key) DO UPDATE SET n = stats.n + 1`;
+}
+const linkStats = (rows: StatRow[]) => Object.fromEntries(STAT_KEYS.map((k) => {
+  const mine = rows.filter((r) => r.key === k);
+  return [k, { total: mine.reduce((a, r) => a + r.n, 0), today: mine.find((r) => r.day === kstDay())?.n ?? 0 }];
+})) as AdminStats["link"];
+
 export async function adminStats(): Promise<AdminStats> {
-  const kst = (t: number) => new Date(t + 9 * 3600_000).toISOString().slice(0, 10);
-  const days = Array.from({ length: 7 }, (_, i) => kst(Date.now() - i * 864e5));
+  const days = Array.from({ length: 7 }, (_, i) => kstDay(Date.now() - i * 864e5));
   if (!usingPostgres) {
     const users = await readAll<User>("users/"), malang = await readAll<MalangRec>("malang/");
     const byTree = await Promise.all(users.map((u) => readAll<Letter>(`letters/${u.username}/`)));
-    const letters = byTree.flat(), on = (l: { createdAt: string }[], day: string) => l.filter((x) => kst(Date.parse(x.createdAt)) === day).length;
+    const letters = byTree.flat(), on = (l: { createdAt: string }[], day: string) => l.filter((x) => kstDay(Date.parse(x.createdAt)) === day).length;
     return {
       users: users.length, trees: users.filter((u) => u.hasTree).length, letters: letters.length,
       treesWithLetters: byTree.filter((l) => l.length).length,
       shared: malang.filter((m) => m.shared).length, invited: malang.filter((m) => m.referredBy).length,
+      invitedToday: (await Promise.all(users.filter((u) => kstDay(Date.parse(u.createdAt)) === days[0]).map((u) => readJSON<MalangRec>(`malang/${u.username}.json`)))).filter((m) => m?.referredBy).length,
+      link: linkStats(await readAll<StatRow>("stats/")),
       days: days.map((day) => ({ day, users: on(users, day), letters: on(letters, day) })),
     };
   }
   const sql = await db();
   const from = `${days[6]}T00:00:00+09:00`;
-  const [[t], u, l] = await Promise.all([
+  const today = `${days[0]}T00:00:00+09:00`;
+  const [[t], u, l, st] = await Promise.all([
     sql`SELECT
       (SELECT count(*) FROM users)::int AS users,
       (SELECT count(*) FROM users WHERE has_tree)::int AS trees,
       (SELECT count(*) FROM letters)::int AS letters,
       (SELECT count(DISTINCT owner) FROM letters)::int AS "treesWithLetters",
       (SELECT count(*) FROM malang WHERE shared)::int AS shared,
-      (SELECT count(*) FROM malang WHERE referred_by IS NOT NULL)::int AS invited`,
+      (SELECT count(*) FROM malang WHERE referred_by IS NOT NULL)::int AS invited,
+      (SELECT count(*) FROM malang m JOIN users x ON x.username = m.username WHERE m.referred_by IS NOT NULL AND x.created_at >= ${today}::timestamptz)::int AS "invitedToday"`,
     sql`SELECT to_char(created_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS day, count(*)::int AS n FROM users WHERE created_at >= ${from}::timestamptz GROUP BY 1`,
     sql`SELECT to_char(created_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS day, count(*)::int AS n FROM letters WHERE created_at >= ${from}::timestamptz GROUP BY 1`,
-  ]) as [Omit<AdminStats, "days">[], { day: string; n: number }[], { day: string; n: number }[]];
+    sql`SELECT to_char(day, 'YYYY-MM-DD') AS day, key, n FROM stats`,
+  ]) as [Omit<AdminStats, "days" | "link">[], { day: string; n: number }[], { day: string; n: number }[], StatRow[]];
   const n = (rows: { day: string; n: number }[], day: string) => rows.find((r) => r.day === day)?.n ?? 0;
-  return { ...t, days: days.map((day) => ({ day, users: n(u, day), letters: n(l, day) })) };
+  return { ...t, link: linkStats(st), days: days.map((day) => ({ day, users: n(u, day), letters: n(l, day) })) };
 }
