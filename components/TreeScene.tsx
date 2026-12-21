@@ -11,6 +11,7 @@ import {
 import { buildPastelTree } from "@/lib/pastelTree";
 import { getTheme } from "@/lib/themes";
 import { buildBackdrop, glowSprite, softDot, treeStarGlow } from "@/lib/backdrop";
+import { setTreeCamera } from "@/lib/treeShot";
 import { letterSize, type Decoration, type PublicLetter, type TreeConfig } from "@/lib/types";
 
 /** 꾸미기 도구: 소품 놓기 / 지우개 / 고르기(놓은 소품을 골라 방향·크기·위치 바꾸기) */
@@ -534,7 +535,27 @@ export default function TreeScene(props: Props) {
       renderer.render(scene, camera);
     });
 
+    // 📸 인스타 스토리용 사진: 정면에서 세로로 한 장 찍고 화면은 원래대로
+    const snap = (w: number, h: number) => {
+      const cam = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+      const k = Math.max(1, propsRef.current.tree.treeHeight); // 키 큰 트리는 더 멀리서 (별이 제목에 안 가리게)
+      cam.position.set(0, 2.3 * k + 1.45, 12 * k);
+      cam.lookAt(0, 2.3 * k, 0);
+      const ratio = renderer.getPixelRatio(), out = document.createElement("canvas");
+      out.width = w; out.height = h;
+      renderer.setPixelRatio(1);
+      renderer.setSize(w, h, false);
+      renderer.render(scene, cam);
+      out.getContext("2d")!.drawImage(renderer.domElement, 0, 0); // 그린 직후에 바로 옮겨야 해요
+      renderer.setPixelRatio(ratio);
+      resize();
+      renderer.render(scene, camera);
+      return out;
+    };
+    if (propsRef.current.mode === "view") setTreeCamera(snap);
+
     return () => {
+      setTreeCamera(null);
       renderer.setAnimationLoop(null);
       ro.disconnect();
       controls.dispose();

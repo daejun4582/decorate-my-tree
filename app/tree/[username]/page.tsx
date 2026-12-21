@@ -247,6 +247,7 @@ export default function TreePage() {
           url={shareUrl}
           title="메리 트리스마스 🎄"
           text={`${owner.nickname}의 크리스마스 트리에 편지를 달아줘! 💌`}
+          owner={owner}
           onClose={closeShare}
           onShared={markShared}
           onToast={flash}

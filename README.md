@@ -93,7 +93,8 @@ http://localhost:3000 — `DATABASE_URL` 이 없으면 데이터가 `.data/` 폴
 1. 앱 만들기 → `[카카오 로그인] > [사용 설정]` 상태 **ON**
 2. `[앱] > [플랫폼 키] > [REST API 키]` 의 리다이렉트 URI 에 `https://tree-letters-theta.vercel.app/api/auth/kakao/callback` 등록 (로컬은 `http://localhost:3000/api/auth/kakao/callback`)
 3. 같은 화면의 REST API 키 → `KAKAO_REST_API_KEY`, 클라이언트 시크릿 → `KAKAO_CLIENT_SECRET` 환경 변수로 넣고 Redeploy
-4. (선택) `[카카오 로그인] > [동의항목]` 에서 닉네임을 켜면 가입할 때 닉네임이 미리 채워져요
+4. **카톡으로 바로 공유** 켜기: `[앱] > [플랫폼 키] > [JavaScript 키]` 의 JavaScript SDK 도메인에 `https://merry-treesmas.vercel.app` 등록, `[앱] > [제품 링크 관리] > [웹 도메인]` 에도 같은 주소 등록 → JavaScript 키를 `NEXT_PUBLIC_KAKAO_JS_KEY` 로 넣고 Redeploy. 키가 없으면 휴대폰 기본 공유창이 열려요 (`lib/kakaoShare.ts`)
+5. (선택) `[카카오 로그인] > [동의항목]` 에서 닉네임을 켜면 가입할 때 닉네임이 미리 채워져요
 
 ## 🔑 운영자: 비밀번호 재설정
 

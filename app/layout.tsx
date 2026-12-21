@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Jua, Gowun_Dodum } from "next/font/google";
+import { Jua, Gowun_Batang, Gowun_Dodum } from "next/font/google";
 import "./globals.css";
 import MalangDock from "@/components/MalangDock";
 import VisitCounter from "@/components/VisitCounter";
 
 const jua = Jua({ weight: "400", subsets: ["latin"], variable: "--font-title", display: "swap" });
 const gowun = Gowun_Dodum({ weight: "400", subsets: ["latin"], variable: "--font-body", display: "swap" });
+const batang = Gowun_Batang({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-story", display: "swap", preload: false }); // 인스타 스토리 그림에만 써요 (lib/treeShot.ts)
 
 // 카톡 등에 링크를 보냈을 때 뜨는 그림과 글 (트리 링크는 app/tree/[username]/layout.tsx)
 const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://tree-letters-theta.vercel.app";
@@ -24,7 +25,7 @@ export const viewport: Viewport = { themeColor: "#232463", width: "device-width"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className={`${jua.variable} ${gowun.variable}`}>
+    <html lang="ko" className={`${jua.variable} ${gowun.variable} ${batang.variable}`}>
       <body>
         {children}
         {/* 어디서나 따라다니는 말랑 비서 (화면을 옮겨도 이어져요) */}
