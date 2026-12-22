@@ -459,7 +459,13 @@ export default function MalangDock() {
     // 폰은 pointerdown 이 아니라 손을 뗄 때(pointerup·touchend·click)만 소리를 허락해요
     const GESTURES = ["pointerup", "touchend", "click", "keydown"] as const;
     const stopListen = () => GESTURES.forEach((g) => window.removeEventListener(g, resume, true));
-    const resume = () => { if (!malangBgm.wanted || malangBgm.on) return stopListen(); malangBgm.start(); track.act("musicauto"); };
+    const resume = () => { if (!malangBgm.wanted || malangBgm.on) return stopListen(); malangBgm.start(); track.act("musicauto");
+      // 갑자기 소리가 나면 놀라니까, 말랑이가 제일 먼저 끄는 법부터 알려 줘요 (다른 창이 떠 있으면 그 창이 먼저)
+      setTimeout(() => {
+        if (sceneRef.current || !malangBgm.on) return;
+        show({ text: "🎵 크리스마스 캐럴을 작게 틀었어요! 시끄러우면 바로 끌 수 있어요", action: { label: "⏸ 캐럴 끄기", run: () => { track.act("musicoff"); malangBgm.set(false); say("껐어요! ⚙️설정에서 다시 틀 수 있어요", 3); } }, more: { label: "⚙️ 소리 조절", run: () => setOpen(true) } }, 8);
+      }, 400);
+    };
     GESTURES.forEach((g) => window.addEventListener(g, resume, true));
     return () => {
       unBgm(); stopListen();
