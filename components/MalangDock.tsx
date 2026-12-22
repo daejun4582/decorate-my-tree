@@ -14,6 +14,7 @@ import { malangBgm } from "@/lib/malangBgm";
 import MalangVolume, { UiSoundToggle } from "@/components/MalangVolume";
 import { QuestScene, type Scene } from "@/components/MalangQuest";
 import { track } from "@/lib/track";
+import type { Act } from "@/lib/visitKeys";
 import { malangBus, useMalangTree, type MalangDid, type ReplyAsk } from "@/lib/malangBus";
 import { malangHearts } from "@/lib/malangHearts";
 import GiftIcon from "@/components/GiftIcon";
@@ -205,9 +206,10 @@ export default function MalangDock() {
 
   // ── 첫 여행 장면 (가입 → 트리 → 링크) ──
   const closeScene = () => { sceneRef.current = null; setScene(null); };
-  const openScene = (s: Scene, delay = 0) => {
+  /** act = 화면에 실제로 떴을 때 셀 이름 (lib/visitKeys.ts) */
+  const openScene = (s: Scene, delay = 0, act?: Act) => {
     sceneRef.current = s; setBubble(null); setLine(null);
-    setTimeout(() => { if (sceneRef.current === s) { setScene(s); malangSound.ui(); } }, delay);
+    setTimeout(() => { if (sceneRef.current === s) { setScene(s); malangSound.ui(); if (act) track.act(act); } }, delay);
   };
   const tourKey = () => `malangTourDone:${stRef.current.user}`;
   const startTour = () => { setHidden(false); local.set("malangHidden", false); setTour(0); };
@@ -278,7 +280,7 @@ export default function MalangDock() {
           text: `편지는 잘 달렸어요! 답장을 받으려면 내 트리가 있어야 해요. 트리를 만들면 ${w.n}님에게 알려 주고, 답장이 내 트리에 장식으로 달려요.`,
           main: { label: ask.label, run: ask.run! },
           later: { label: "트리 더 구경할래요", run: () => { closeScene(); show({ text: `${w.n}님의 답장을 받고 싶어지면 여기를 눌러요!`, action: ask, guide: true }); } },
-        }, 1100); // 방금 단 장식이 먼저 보이게 잠깐 기다려요
+        }, 1100, "replyshow"); // 방금 단 장식이 먼저 보이게 잠깐 기다려요
       }
       return;
     }
@@ -370,7 +372,7 @@ export default function MalangDock() {
         gifts: seen ? [...next.friends.filter((x) => !seen.includes("f:" + x)).map((id) => ({ kind: "friend" as const, id })), ...next.accs.filter((x) => !seen.includes("a:" + x)).map((id) => ({ kind: "acc" as const, id }))] : [],
         main: { label: "💌 답장 받을 트리 만들기", run: () => { track.act("replyask"); closeScene(); router.push("/edit"); } },
         later: { label: "나중에 할래요", run: closeScene },
-      }, 1100);
+      }, 1100, "replyshow");
       told = true;
     }
     // 편지를 써 준 친구가 답장을 기다리면 큰 창으로 한 번 꼭 보여 줘요 (말랑이를 숨겨 놔도 나와요). 창을 닫아야 '봤어요'로 적고, 편지함에는 계속 있어요
@@ -386,7 +388,7 @@ export default function MalangDock() {
         gifts: next.metrics.replied ? undefined : [{ kind: "fx", id: "hearts" }],
         main: { label: "💌 답장 쓰기", run: () => { seenIt(); replyAction(who).run!(); } },
         later: { label: "나중에 쓸래요 (편지함에 있어요)", run: seenIt },
-      }, 900);
+      }, 900, "replywait");
     }
     // 로그인 없이 쓴 편지인데 이름이 같은 회원을 찾았으면 한 번만 알려 줘요 (맞는지는 편지함에서 직접 골라요)
     const maybeKey = `malangMaybeSeen:${d.user}`, oldMaybe = local.get<string[]>(maybeKey, []);
@@ -399,7 +401,7 @@ export default function MalangDock() {
         gifts: next.metrics.replied ? undefined : [{ kind: "fx", id: "hearts" }],
         main: { label: "📬 편지함 보기", run: () => { seenIt(); inboxAction().run!(); } },
         later: { label: "나중에 볼래요 (편지함에 있어요)", run: seenIt },
-      }, 900);
+      }, 900, "replymaybe");
     }
     local.set(seenKey, now);
     setSt(next);
