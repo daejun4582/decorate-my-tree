@@ -432,6 +432,20 @@ export default function MalangDock() {
         later: { label: "나중에 볼래요 (편지함에 있어요)", run: seenIt },
       }, 900, "replymaybe");
     }
+    // 크리스마스 전날(편지가 열리기 24시간 전부터): 트리 주인에게 하루 한 번 "마지막으로 한 번 더 알리기" (편지 = 링크를 본 친구 수라서)
+    const opensAt = openDate().getTime(), nowMs = Date.now();
+    const forced = process.env.NODE_ENV !== "production" && new URLSearchParams(location.search).has("lastcall"); // 개발에서 미리 보기
+    const lastKey = `malangLastCall:${d.user}`, today = new Date(nowMs + 9 * 3600_000).toISOString().slice(0, 10);
+    if (next.metrics.tree && (forced || (nowMs >= opensAt - 86400_000 && nowMs < opensAt)) && local.get<string>(lastKey, "") !== today
+      && !told && !sceneRef.current && tourRef.current === null && ["/", "/friends", `/tree/${d.user}`].includes(location.pathname)) {
+      const n = next.metrics.received, seenIt = () => { local.set(lastKey, today); closeScene(); };
+      openScene({
+        title: n ? `친구 편지 ${n}통이 내일 열려요! 🎄` : "내일이 크리스마스예요! 🎄",
+        text: `${n ? `벌써 친구 편지가 ${n}통 달렸어요. ` : "아직 편지가 없어요. "}오늘이 편지를 받을 수 있는 마지막 날이에요! 지금 한 번 더 알리면 크리스마스 아침에 더 많은 편지를 열어 볼 수 있어요.`,
+        main: { label: "📣 친구들에게 한 번 더 알리기", run: () => { track.act("lastcall"); seenIt(); const o = treeRef.current; if (o?.isOwner && o.onShare) o.onShare(); else router.push(`/tree/${d.user}?share=1`); } },
+        later: { label: "괜찮아요", run: seenIt },
+      }, 900, "lastcallshow");
+    }
     local.set(seenKey, now);
     setSt(next);
   };
