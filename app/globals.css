@@ -670,3 +670,10 @@ a.mp-chip { text-decoration: none; }
 @keyframes quest-fall { to { transform: translateY(110dvh) rotate(540deg); opacity: .7; } }
 @keyframes quest-pulse { 50% { transform: scale(1.05); box-shadow: 0 0 0 8px rgba(255,211,77,.35); } }
 @media (prefers-reduced-motion: reduce) { .quest-card, .quest-card *, .quest-pulse, .quest-steps *, .share-guide img { animation: none !important; } .quest-confetti { display: none; } }
+/* 가입 전 꾸미기 → 저장 누르면 뜨는 가입 창 */
+.join-sheet { display: grid; gap: 10px; text-align: center; }
+.join-sheet h2 { margin-bottom: 0; }
+.join-sheet .sub { margin: 0 0 4px; word-break: keep-all; }
+.join-sheet .kakao-btn { width: 100%; }
+.join-sheet .join-alt { color: var(--ink); background: #f3e9da; }
+.join-sheet .foot, .join-sheet .note { margin: 0; font-size: 13px; color: var(--muted); word-break: keep-all; }

@@ -221,7 +221,7 @@ export default function TreePage() {
                 {friend.saved ? "★ 내 친구" : "⭐ 친구 추가"}
               </button>
               <Link className="btn small ghost only-wide" href="/friends">🔍 친구 찾기</Link>
-              {mine?.metrics.tree ? <Link className="btn small ghost" href={`/tree/${mine.user}`}>🏠 내 트리</Link> : <Link className="btn small ghost" href="/">🎄 나도 만들기</Link>}
+              {mine?.metrics.tree ? <Link className="btn small ghost" href={`/tree/${mine.user}`}>🏠 내 트리</Link> : <Link className="btn small ghost" href="/edit">🎄 나도 만들기</Link>}
               <TreeMenu>
                 <button type="button" onClick={toggleFriend} aria-pressed={friend.saved}>{friend.saved ? "★ 내 친구 (누르면 빼기)" : "⭐ 친구 추가"}</button>
                 <Link href="/friends">🔍 친구 찾기</Link>

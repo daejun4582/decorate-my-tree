@@ -1,10 +1,13 @@
 "use client";
-// 트리 꾸미기 화면 — 회원가입 후 첫 로그인 때 여기로 와요
+// 트리 꾸미기 화면 — 가입 없이도 먼저 꾸밀 수 있어요. 저장할 때 가입하면, 돌아와서 꾸민 그대로 저장해요 (lib/guestTree.ts)
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import TreeScene, { type Tool } from "@/components/TreeScene";
 import { QuestSteps } from "@/components/MalangQuest";
+import KakaoButton from "@/components/KakaoButton";
+import { clearGuestTree, readGuestTree, writeGuestTree } from "@/lib/guestTree";
+import { track } from "@/lib/track";
 import ModelThumb from "@/components/ModelThumb";
 import { ASSETS, HAS_KAYKIT, PASTEL_TREE_KEY, TREE_MODELS, canToggleStar, usesOwnStar, type Category } from "@/lib/assets";
 import { PASTEL_PALETTES, resolvePalette } from "@/lib/pastelTree";
@@ -58,6 +61,9 @@ export default function EditPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<{ text: string; login?: boolean } | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [guest, setGuest] = useState<{ kakao: boolean } | null>(null); // 가입 전에 꾸미는 중
+  const [joinOpen, setJoinOpen] = useState(false); // 가입 전: 저장 누르면 가입 창
+  const [adopting, setAdopting] = useState(false); // 가입하고 돌아와서 꾸민 트리 저장 중
   // 저장 안 한 꾸미기는 이 브라우저에 남겨 둬요 → 뒤로 가거나 창을 닫아도 이어서 할 수 있어요
   const base = useRef(""); // 서버에 저장돼 있는 모습
   const [restored, setRestored] = useState(false);
@@ -67,7 +73,17 @@ export default function EditPage() {
     (async () => {
       setLoadFailed(false);
       const m = await fetch("/api/me").then((r) => r.json());
-      if (!m.user) return router.replace("/login");
+      if (!m.user) {
+        // 가입 전: 기본 트리로 시작하고, 꾸민 건 이 기기에 남겨 둬요
+        const start = toAbsoluteDecorations(sanitizeTree(DEFAULT_TREE));
+        base.current = JSON.stringify(start);
+        const g = readGuestTree();
+        setRestored(!!g);
+        setGuest({ kakao: !!m.kakao });
+        setTree(g ?? start);
+        track.act("guestedit");
+        return;
+      }
       setMe(m.user);
       const res = await fetch("/api/tree");
       if (res.status === 401) return router.replace("/login");
@@ -76,6 +92,27 @@ export default function EditPage() {
       const loaded = toAbsoluteDecorations(t.tree);
       const start = loaded.title === DEFAULT_TREE.title && !m.user.hasTree ? { ...loaded, title: `${m.user.nickname}의 트리` } : loaded;
       base.current = JSON.stringify(start);
+      // 가입 전에 꾸민 트리가 있고 아직 내 트리가 없으면 → 그대로 저장하고 내 트리로 (이미 트리가 있으면 덮어쓰지 않아요)
+      const g = readGuestTree();
+      if (g && !m.user.hasTree) {
+        const mine = { ...g, title: g.title === DEFAULT_TREE.title ? `${m.user.nickname}의 트리` : g.title };
+        setTree(mine); setAdopting(true);
+        const ok = await fetch("/api/tree", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(mine) }).then((r) => r.ok).catch(() => false);
+        if (ok) {
+          clearGuestTree();
+          try { localStorage.removeItem(`treeDraft:${m.user.username}`); } catch { /* 괜찮아요 */ }
+          track.act("guestdone");
+          try { localStorage.setItem("malangJustBuilt", JSON.stringify(m.user.username)); } catch { /* 괜찮아요 */ } // 말랑이가 '트리 완성!'을 꼭 축하하게
+          return router.replace(`/tree/${m.user.username}`);
+        }
+        // 저장이 안 되면 꾸미기 화면에 그대로 두고 다시 누르게 해요 (꾸민 건 내 임시 저장으로 옮겨요)
+        try { localStorage.setItem(`treeDraft:${m.user.username}`, JSON.stringify({ base: base.current, tree: mine })); } catch { /* 괜찮아요 */ }
+        clearGuestTree();
+        setAdopting(false); setRestored(true);
+        setSaveError({ text: "꾸민 트리를 저장하지 못했어요. 맨 아래 저장 버튼을 다시 눌러 주세요. 꾸민 건 그대로 있어요." });
+        return;
+      }
+      if (g) clearGuestTree();
       const d = readTreeDraft(`treeDraft:${m.user.username}`, base.current);
       setRestored(!!d);
       setTree(d ?? start);
@@ -83,12 +120,17 @@ export default function EditPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!tree || !draftKey) return;
+    if (!tree || !guest) return;
+    if (JSON.stringify(tree) === base.current) clearGuestTree(); else writeGuestTree(tree);
+  }, [tree, guest]);
+
+  useEffect(() => {
+    if (!tree || !draftKey || adopting) return;
     try {
       if (JSON.stringify(tree) === base.current) localStorage.removeItem(draftKey);
       else localStorage.setItem(draftKey, JSON.stringify({ base: base.current, tree }));
     } catch { /* 저장이 막힌 브라우저 */ }
-  }, [tree, draftKey]);
+  }, [tree, draftKey, adopting]);
 
   // Q / E 키로 15°씩 돌리기 (놓을 소품, 또는 고른 소품)
   useEffect(() => {
@@ -114,7 +156,8 @@ export default function EditPage() {
         </div>
       </main>
     );
-  if (!tree || !me) return <main className="center">트리 불러오는 중... 🎄</main>;
+  if (adopting) return <main className="center">꾸민 트리를 저장하는 중... 🎄</main>;
+  if (!tree || (!me && !guest)) return <main className="center">트리 불러오는 중... 🎄</main>;
 
   const update = (patch: Partial<TreeConfig>) => {
     setHistory((h) => [...h.slice(-30), tree]);
@@ -139,6 +182,7 @@ export default function EditPage() {
   const isPastel = tree.treeModel === PASTEL_TREE_KEY;
 
   async function save() {
+    if (guest) { track.act("guestsave"); writeGuestTree(tree!); return setJoinOpen(true); } // 가입 전: 꾸민 건 이 기기에 두고 가입하러
     setSaving(true); setSaveError(null);
     const res = await fetch("/api/tree", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tree) }).catch(() => null);
     setSaving(false);
@@ -181,9 +225,9 @@ export default function EditPage() {
       </div>
 
       <aside className="panel">
-        <h2>{me.hasTree ? "🎨 트리 다시 꾸미기" : `🎉 ${me.nickname}, 환영해요!`}</h2>
-        {!me.hasTree && <QuestSteps done={1} />}
-        <p className="sub">{me.hasTree ? "바꾸고 싶은 곳을 고쳐보세요." : "마음대로 꾸미고 맨 아래에서 저장하면 미션 완료!"}</p>
+        <h2>{!me ? "🎄 내 트리 꾸미기" : me.hasTree ? "🎨 트리 다시 꾸미기" : `🎉 ${me.nickname}, 환영해요!`}</h2>
+        {me && !me.hasTree && <QuestSteps done={1} />}
+        <p className="sub">{!me ? "가입 없이 먼저 꾸며 보세요! 다 꾸미고 저장할 때 가입하면 내 트리 링크가 생겨요." : me.hasTree ? "바꾸고 싶은 곳을 고쳐보세요." : "마음대로 꾸미고 맨 아래에서 저장하면 미션 완료!"}</p>
 
         {restored && (
           <p className="draft-note">
@@ -376,9 +420,22 @@ export default function EditPage() {
 
         <div className="save-bar">
           {saveError && <p className="error" role="alert">{saveError.text}{saveError.login && <> <Link href="/login">로그인하기</Link></>}</p>}
-          <button className="btn green block" onClick={save} disabled={saving}>{saving ? "저장 중..." : "💾 저장하고 내 트리 보기"}</button>
+          <button className="btn green block" onClick={save} disabled={saving}>{saving ? "저장 중..." : guest ? "💾 저장하고 내 트리 만들기" : "💾 저장하고 내 트리 보기"}</button>
         </div>
       </aside>
+      {joinOpen && guest && (
+        <div className="modal-bg" onClick={() => setJoinOpen(false)}>
+          <div className="modal join-sheet" role="dialog" aria-modal="true" aria-labelledby="join-title" onClick={(e) => e.stopPropagation()}>
+            <button className="close" aria-label="닫기" onClick={() => setJoinOpen(false)}>×</button>
+            <h2 id="join-title">거의 다 됐어요! 🎄</h2>
+            <p className="sub">가입만 하면 꾸민 트리가 그대로 저장되고, 친구들에게 보낼 내 트리 링크가 생겨요.</p>
+            {guest.kakao && <KakaoButton label="카카오로 3초 만에 저장하기" />}
+            <Link className={`btn block ${guest.kakao ? "ghost join-alt" : ""}`} href="/signup">{guest.kakao ? "아이디로 가입하기" : "가입하고 저장하기"}</Link>
+            <p className="foot">이미 계정이 있나요? <Link href="/login">로그인</Link></p>
+            <p className="note">꾸민 건 이 기기에 남아 있어요. 다른 데 다녀와도 그대로예요.</p>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

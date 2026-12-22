@@ -45,7 +45,7 @@ export default function Home() {
 
   const cta = me
     ? <Link className="btn ld-cta" href={me.hasTree ? `/tree/${me.username}` : "/edit"}>🎄 {me.hasTree ? "내 트리 보러 가기" : "내 트리 꾸미기"}</Link>
-    : <Link className="btn ld-cta" href="/signup">🎄 내 트리 만들기</Link>;
+    : <Link className="btn ld-cta" href="/edit">🎄 내 트리 만들기</Link>; // 가입은 다 꾸미고 저장할 때
 
   return (
     <main className="landing">

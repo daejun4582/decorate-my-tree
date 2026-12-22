@@ -1,7 +1,8 @@
 "use client";
 import { QuestSteps } from "@/components/MalangQuest";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { track } from "@/lib/track";
 import { malangRef, useReplyFrom } from "@/components/AuthForm";
 
 export default function WelcomeForm({ nickname }: { nickname: string }) {
@@ -11,6 +12,7 @@ export default function WelcomeForm({ nickname }: { nickname: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const replyFrom = useReplyFrom();
+  useEffect(() => { track.act("joinwelcome"); }, []);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
   async function submit(e: React.FormEvent) {

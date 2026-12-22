@@ -16,6 +16,7 @@ import { QuestScene, type Scene } from "@/components/MalangQuest";
 import { track } from "@/lib/track";
 import type { Act } from "@/lib/visitKeys";
 import { malangBus, useMalangTree, type MalangDid, type ReplyAsk } from "@/lib/malangBus";
+import { hasGuestTree } from "@/lib/guestTree";
 import { malangHearts } from "@/lib/malangHearts";
 import GiftIcon from "@/components/GiftIcon";
 import { openDate } from "@/lib/types";
@@ -172,7 +173,7 @@ export default function MalangDock() {
   // ── 다음 할 일: 지금 단계에서 딱 하나만, 바로 누를 수 있는 버튼과 함께 ──
   const actionFor = (m: MalangMission): Action => {
     const s = stRef.current, t = treeRef.current;
-    if (!s.user || m.id === "signup") return { label: "🎄 가입하기", href: "/signup" };
+    if (!s.user || m.id === "signup") return { label: "🎄 내 트리 만들기", href: "/edit" }; // 가입은 다 꾸미고 저장할 때
     // 트리가 있어야 링크도 보낼 수 있어요
     if (m.id === "tree" || ((m.id === "share" || m.id === "receive1") && !s.metrics.tree)) return { label: "🎨 트리 꾸미기", href: "/edit" };
     if (m.id === "reply1") return s.replies[0] ? replyAction(s.replies[0]) : s.maybe.length ? inboxAction() : { label: "🔗 링크 더 보내기", run: () => router.push(`/tree/${s.user}?share=1`) };
@@ -217,6 +218,8 @@ export default function MalangDock() {
   const beginEdit = () => {
     const s = stRef.current;
     if (!s.user || s.metrics.tree || local.get(tourKey(), false) || sceneRef.current || tourRef.current !== null) return;
+    // 가입 전에 꾸민 트리를 지금 저장하는 중이면 안내하지 않아요 (곧 내 트리로 가요. 편지 쓴 기록도 '트리 완성!'에서 물어봐요)
+    if (hasGuestTree() || local.get<string | null>("malangJustBuilt", null) === s.user) return;
     const startKey = `malangQuestStart:${s.user}`;
     if (local.get(startKey, false)) return startTour();
     const reply = local.get<string | null>("malangReplyName", null); // 답장을 부탁해 둔 친구
@@ -249,7 +252,7 @@ export default function MalangDock() {
   const inboxAction = (): Action => ({ label: "📬 편지함 보기", run: () => { const o = treeRef.current; if (o?.isOwner && o.onInbox) o.onInbox(); else router.push(`/tree/${stRef.current.user}?inbox=1`); } });
   /** 가입하러 가기. 누르면 '답장 받기'를 고른 거예요 → 가입하면 load() 가 친구에게 알려 줘요 */
   const askAction = (w: Wrote): Action => ({ label: "💌 답장 받을 트리 만들기", run: () => {
-    track.act("replyask"); local.set("malangReply", { ...w, t: Date.now() }); closeScene(); router.push("/signup");
+    track.act("replyask"); local.set("malangReply", { ...w, t: Date.now() }); closeScene(); router.push("/edit"); // 먼저 꾸미고, 저장할 때 가입
   } });
 
   // 지금 화면에 맞는 말 한마디
@@ -277,7 +280,7 @@ export default function MalangDock() {
         const ask = askAction(w);
         openScene({
           done: 0, title: `${w.n}님 답장도 받아 볼래요?`,
-          text: `편지는 잘 달렸어요! 답장을 받으려면 내 트리가 있어야 해요. 트리를 만들면 ${w.n}님에게 알려 주고, 답장이 내 트리에 장식으로 달려요.`,
+          text: `편지는 잘 달렸어요! ${(() => { const c = treeRef.current?.letterCount; return c && c > 1 ? `${w.n}님 트리엔 벌써 편지가 ${c}통이에요. ` : ""; })()}${dday > 0 ? `크리스마스까지 ${dday}일! ` : ""}지금 내 트리를 만들면 ${w.n}님의 답장도, 다른 친구들 편지도 받을 수 있어요. 가입은 다 꾸민 다음에 해도 돼요.`,
           main: { label: ask.label, run: ask.run! },
           later: { label: "트리 더 구경할래요", run: () => { closeScene(); show({ text: `${w.n}님의 답장을 받고 싶어지면 여기를 눌러요!`, action: ask, guide: true }); } },
         }, 1100, "replyshow"); // 방금 단 장식이 먼저 보이게 잠깐 기다려요
@@ -308,7 +311,11 @@ export default function MalangDock() {
     // 창(편지·공유)이 열려 있으면 나중에 알려 줘요
     if (!did && document.querySelector(".modal-bg")) { setSt(next); return; }
     const seenKey = `malangSeen:${d.user}`;
-    const seen = local.get<string[] | null>(seenKey, null);
+    // 가입 전에 꾸민 트리를 가입하자마자 저장했으면: 말랑이가 처음 보는 사람이어도 '트리 완성!'을 축하해요
+    const built = local.get<string | null>("malangJustBuilt", null) === d.user && next.metrics.tree > 0;
+    if (built) local.set("malangJustBuilt", null);
+    const seen0 = local.get<string[] | null>(seenKey, null);
+    const seen = built ? (seen0 ?? [...BASE_FRIENDS.map((f) => "f:" + f), ...BASE_ACCS.map((a) => "a:" + a), "m:signup"]).filter((k) => k !== "m:tree") : seen0;
     const doneIds = MALANG_MISSIONS.filter((m) => missionDone(m, next.metrics)).map((m) => "m:" + m.id);
     const now = [...next.friends.map((f) => "f:" + f), ...next.accs.map((a) => "a:" + a), ...doneIds];
     const nm = nextMission(next.metrics);
@@ -330,10 +337,17 @@ export default function MalangDock() {
         told = true;
       } else if (justDone("tree") && !next.metrics.shared) {
         const reply = local.get<string | null>("malangReplyName", null); local.set("malangReplyName", null);
+        const w = reply ? null : wroteTo(); // 편지는 썼는데 답장 부탁은 아직 안 한 친구 → 여기서 한 번 더 물어봐요
+        const shareNow = () => actionFor(MALANG_MISSIONS.find((m) => m.id === "share")!).run?.();
         openScene({
           done: 2, title: "내 트리 완성!", gifts,
-          text: `${reply ? `${reply}님에게 답장해 달라고 알렸어요. 다른 친구들에게도 링크를 보내 볼까요?` : "이제 링크만 보내면 돼요! 친구들이 편지를 달아 줄 거예요."} 보내면 말랑 친구 3명이 한꺼번에 놀러 와요.`,
-          main: { label: "🔗 친구에게 링크 보내기", run: () => { closeScene(); actionFor(MALANG_MISSIONS.find((m) => m.id === "share")!).run?.(); } },
+          text: `${reply ? `${reply}님에게 답장해 달라고 알렸어요. 다른 친구들에게도 링크를 보내 볼까요?` : w ? `편지를 써 준 ${w.n}님에게도 내 트리를 알려서 답장을 받아 볼까요?` : "이제 링크만 보내면 돼요! 친구들이 편지를 달아 줄 거예요."} 링크를 보내면 말랑 친구 3명이 한꺼번에 놀러 와요.`,
+          main: w ? { label: `💌 ${w.n}님에게 답장 부탁하기`, run: () => {
+              track.act("replyask"); local.set("malangWroteTo", null); closeScene();
+              void sendAsk(w).then((ok) => show(ok ? { text: `${w.n}님에게 답장해 달라고 알렸어요! 다른 친구들에게도 링크를 보내 볼까요?`, action: { label: "🔗 링크 보내기", run: shareNow }, guide: true }
+                : { text: "알리지 못했어요. 인터넷을 확인하고 편지함에서 다시 해 주세요." }));
+            } }
+            : { label: "🔗 친구에게 링크 보내기", run: () => { closeScene(); shareNow(); } },
           later: { label: "트리 먼저 구경할래요", run: closeScene },
         }, 1600); // 완성한 트리를 먼저 보여 줘요
         told = true;
@@ -541,7 +555,8 @@ export default function MalangDock() {
           else if (t && !t.isOwner && matchMedia("(max-width: 600px)").matches) say(`${t.ownerNickname}님의 트리에 왔어요!`, 4); // 편지 달기 버튼은 화면에 크게 있어요
           else if (!st0.user && t && !t.isOwner) show({ text: `안녕! 여기는 ${t.ownerNickname}님의 트리예요 🎄 편지를 써서 장식으로 달아 주세요!`, action: { label: "💌 편지 쓰기", run: () => treeRef.current?.onWrite?.() }, guide: true });
           else if (!st0.user && location.pathname === "/") say("안녕! 저를 꾹 눌러 보세요!", 4); // 만들기 버튼은 화면에 크게 있어요
-          else if (!st0.user && !/^\/(login|signup|welcome|forgot)/.test(location.pathname)) show({ text: "안녕! 저는 말랑산타예요. 꾹 눌러 보세요! 가입하면 저를 데려갈 수 있어요", action: { label: "🎄 가입하기", href: "/signup" } }, 9);
+          else if (!st0.user && location.pathname === "/edit") say("마음껏 꾸며 보세요! 다 꾸미고 저장할 때 가입하면 돼요", 5);
+          else if (!st0.user && !/^\/(login|signup|welcome|forgot)/.test(location.pathname)) show({ text: "안녕! 저는 말랑산타예요. 꾹 눌러 보세요! 내 트리를 만들면 저를 데려갈 수 있어요", action: { label: "🎄 내 트리 만들기", href: "/edit" } }, 9);
           else if (t && !t.isOwner) show({ text: `${t.ownerNickname}님의 트리에 왔어요! 🎄`, action: { label: "💌 편지 쓰기", run: () => treeRef.current?.onWrite?.() } }, 8);
           else if (guideOnce()) return;
           else if (st0.user && !st0.kakaoLinked && !/^\/(account|edit|forgot)/.test(location.pathname)) show({ text: "카카오를 연결해 두면 비밀번호를 잊어도 걱정 없어요!", action: { label: "💬 카카오 연결하기", href: "/account" }, guide: true });
