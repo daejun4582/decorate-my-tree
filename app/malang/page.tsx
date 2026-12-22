@@ -184,8 +184,8 @@ export default function MalangPlayground() {
               <MalangVolume kind="sfx" className="dark" onWake={() => setMuted(false)} />
               <span />
               <span>캐럴</span>
-              <button className={`mpl-icon ${bgm.on ? "on" : ""}`} aria-pressed={bgm.on} aria-label={bgm.on ? "캐럴 끄기" : "캐럴 틀기"} title={bgm.on ? bgm.title : "캐럴 꺼짐"}
-                onClick={() => { track.act("music"); malangBgm.set(!bgm.on); }}>{bgm.on ? "🎵" : "🔈"}</button>
+              <button className={`mpl-icon bgm-toggle ${bgm.on ? "on" : ""}`} aria-pressed={bgm.on} title={bgm.on ? bgm.title : "캐럴 꺼짐"}
+                onClick={() => { track.act(bgm.on ? "musicoff" : "music"); malangBgm.set(!bgm.on); }}>{bgm.on ? "⏸ 끄기" : "▶ 틀기"}</button>
               <MalangVolume kind="bgm" className="dark" />
               <button className="mpl-icon" onClick={() => malangBgm.next()} disabled={!bgm.on} aria-label="다음 곡" title={`다음 곡 (지금: ${bgm.title})`}>⏭</button>
             </div>

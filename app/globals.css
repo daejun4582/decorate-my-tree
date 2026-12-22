@@ -677,3 +677,8 @@ a.mp-chip { text-decoration: none; }
 .join-sheet .kakao-btn { width: 100%; }
 .join-sheet .join-alt { color: var(--ink); background: #f3e9da; }
 .join-sheet .foot, .join-sheet .note { margin: 0; font-size: 13px; color: var(--muted); word-break: keep-all; }
+
+/* 캐럴 켜기·끄기: 스피커 아이콘 대신 글자로 (끄는 버튼처럼 보였어요) */
+.mp-chip.bgm-toggle { padding: 4px 10px; font-size: 13px; flex: none; white-space: nowrap; }
+.mp-chip.bgm-toggle.on { background: #ffe9a8; border-color: #f0c64a; }
+.mpl-icon.bgm-toggle { width: auto; padding: 0 10px; font-size: 13px; white-space: nowrap; }

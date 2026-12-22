@@ -455,10 +455,14 @@ export default function MalangDock() {
     window.addEventListener("malang:say", onSay);
     window.addEventListener("focus", onRefresh);
     const unBgm = malangBgm.subscribe((on, title) => setBgm({ on, title }));
-    const resume = () => { if (malangBgm.wanted && !malangBgm.on) malangBgm.set(true); window.removeEventListener("pointerdown", resume); };
-    window.addEventListener("pointerdown", resume);
+    // 캐럴: 브라우저는 사람이 화면을 만지기 전엔 소리를 막아요 → 처음 누를 때 아주 작게 시작 (직접 끈 사람은 안 틀어요)
+    // 폰은 pointerdown 이 아니라 손을 뗄 때(pointerup·touchend·click)만 소리를 허락해요
+    const GESTURES = ["pointerup", "touchend", "click", "keydown"] as const;
+    const stopListen = () => GESTURES.forEach((g) => window.removeEventListener(g, resume, true));
+    const resume = () => { if (!malangBgm.wanted || malangBgm.on) return stopListen(); malangBgm.start(); track.act("musicauto"); };
+    GESTURES.forEach((g) => window.addEventListener(g, resume, true));
     return () => {
-      unBgm(); window.removeEventListener("pointerdown", resume);
+      unBgm(); stopListen();
       mq.removeEventListener("change", onMq);
       window.removeEventListener("resize", onVp);
       window.removeEventListener("malang:refresh", onRefresh);
@@ -825,8 +829,8 @@ export default function MalangDock() {
             <div className="mp-row">
               <span className="mp-row-k">캐럴</span>
               <div className="mp-vol-row">
-                <button className={`mp-chip icon ${bgm.on ? "on" : ""}`} aria-pressed={bgm.on} aria-label={bgm.on ? "캐럴 끄기" : "캐럴 틀기"} title={bgm.on ? `캐럴 켜짐 · ${bgm.title}` : "캐럴 꺼짐"}
-                  onClick={() => { track.act("music"); malangBgm.set(!bgm.on); }}>{bgm.on ? "🎵" : "🔈"}</button>
+                <button className={`mp-chip bgm-toggle ${bgm.on ? "on" : ""}`} aria-pressed={bgm.on} title={bgm.on ? `지금: ${bgm.title}` : "캐럴 꺼짐"}
+                  onClick={() => { track.act(bgm.on ? "musicoff" : "music"); malangBgm.set(!bgm.on); }}>{bgm.on ? "⏸ 끄기" : "▶ 틀기"}</button>
                 <MalangVolume kind="bgm" />
                 <button className="mp-chip icon" onClick={() => malangBgm.next()} title={`다음 곡 (지금: ${bgm.title})`} aria-label="다음 곡" disabled={!bgm.on}>⏭</button>
               </div>
