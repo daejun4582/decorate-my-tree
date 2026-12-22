@@ -1,7 +1,7 @@
 // 내 말랑 친구 + 미션 진행도 (어디서나 따라다니는 말랑 비서가 써요)
 import { NextResponse } from "next/server";
 import { clearTicket, currentUser, getUser, readTicket } from "@/lib/auth";
-import { claimLetter, getMalang, hasKakao, listReplies, malangCounts, markFriend, updateMalang } from "@/lib/db";
+import { claimLetter, getMalang, myAsks, hasKakao, listReplies, malangCounts, markFriend, updateMalang } from "@/lib/db";
 import { kakaoReady } from "@/lib/kakao";
 import { DEFAULT_ACC, MALANG_MISSIONS, isMalangAcc, isMalangFriend, malangUnlocked, type MalangAcc, type MalangFriend, type MalangMetrics } from "@/lib/malang";
 
@@ -11,7 +11,7 @@ const UNLOCK_ALL = new Set((process.env.MALANG_UNLOCK_ALL ?? "").split(",").map(
 const ACC_NONE = "none";
 
 async function state(username: string, hasTree: boolean) {
-  const [m, c, r] = await Promise.all([getMalang(username), malangCounts(username), listReplies(username)]);
+  const [m, c, r, asked] = await Promise.all([getMalang(username), malangCounts(username), listReplies(username), hasTree ? [] : myAsks(username)]);
   const metrics: MalangMetrics = {
     signup: 1, tree: hasTree ? 1 : 0, shared: m.shared ? 1 : 0,
     wrote: c.wrote, received: c.received, saved: c.saved, invited: c.invited, squish: m.squish, replied: r.done.length,
@@ -23,7 +23,7 @@ async function state(username: string, hasTree: boolean) {
   const friend: MalangFriend = isMalangFriend(m.friend) && friends.has(m.friend) ? m.friend : "mochi";
   // 꾸미기: 저장된 "plain" 은 예전 기본값이라 🎅 산타 모자로 보여 줘요. 직접 '없음'을 고르면 "none" 으로 저장해요
   const acc: MalangAcc = m.acc === ACC_NONE ? "plain" : isMalangAcc(m.acc) && m.acc !== "plain" && accs.has(m.acc) ? m.acc : DEFAULT_ACC;
-  return { friend, acc, metrics, unlockedFriends: [...friends], unlockedAccs: [...accs], replies: r.waiting, replied: r.done, maybe: r.maybe };
+  return { friend, acc, metrics, unlockedFriends: [...friends], unlockedAccs: [...accs], replies: r.waiting, replied: r.done, maybe: r.maybe, asked };
 }
 
 export async function GET() {

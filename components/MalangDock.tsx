@@ -365,7 +365,7 @@ export default function MalangDock() {
     }
     // 회원인데 트리가 아직 없으면: 트리가 있어야 답장이 온다고 알려 줘요
     if (did?.kind === "wrote" && did.reply && !next.metrics.tree) {
-      local.set("malangReplyName", did.to);
+      local.set("malangReplyName", did.to); sessionStorage.setItem("malangNoTree", "1"); // 같은 방문에 또 묻지 않게
       openScene({
         done: 1, title: `${did.to}님 답장도 받아야죠!`,
         text: `편지는 잘 달렸어요! 답장을 받으려면 내 트리가 있어야 해요. 트리를 다 꾸미면 ${did.to}님에게 알려 줄게요.`,
@@ -373,6 +373,21 @@ export default function MalangDock() {
         main: { label: "💌 답장 받을 트리 만들기", run: () => { track.act("replyask"); closeScene(); router.push("/edit"); } },
         later: { label: "나중에 할래요", run: closeScene },
       }, 1100, "replyshow");
+      told = true;
+    }
+    // 답장을 부탁하고 가입했는데 트리를 안 만들었으면: 들어올 때마다(한 번 방문에 한 번) 다시 알려 줘요. 트리가 없으면 주인에게 부탁이 안 보여요
+    const asked: string[] = d.asked ?? [];
+    if (asked.length && !next.metrics.tree && !told && !sceneRef.current && tourRef.current === null && !sessionStorage.getItem("malangNoTree")
+      && !["/edit", "/signup", "/login", "/welcome", "/forgot"].includes(location.pathname)) {
+      sessionStorage.setItem("malangNoTree", "1");
+      local.set("malangReplyName", asked[0]);
+      const who = asked.length > 1 ? `${asked[0]}님 등 ${asked.length}명` : `${asked[0]}님`;
+      openScene({
+        done: 1, title: `${who}의 답장, 아직 못 받았어요!`,
+        text: `답장을 받으려면 내 트리가 있어야 해요. 트리만 꾸미면 ${who}에게 "답장해 주세요"라고 바로 알려 줄게요. 1분이면 돼요!`,
+        main: { label: "💌 트리 만들고 답장 받기", run: () => { track.act("replyask"); closeScene(); router.push("/edit"); } },
+        later: { label: "나중에 할래요", run: closeScene },
+      }, 900, "replynotree");
       told = true;
     }
     // 편지를 써 준 친구가 답장을 기다리면 큰 창으로 한 번 꼭 보여 줘요 (말랑이를 숨겨 놔도 나와요). 창을 닫아야 '봤어요'로 적고, 편지함에는 계속 있어요

@@ -1,6 +1,7 @@
 "use client";
 // 카카오톡으로 바로 보내기 (카카오 공식 JavaScript SDK)
 // NEXT_PUBLIC_KAKAO_JS_KEY 가 없으면 꺼져 있고, 공유창이 예전 방식(휴대폰 기본 공유창)으로 열려요. 켜는 법은 README
+import { siteOrigin } from "./site";
 const KEY = process.env.NEXT_PUBLIC_KAKAO_JS_KEY;
 const SRC = "https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js";
 const SRI = "sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj";
@@ -29,7 +30,7 @@ export function sendKakao(p: { nickname: string; url: string }): boolean {
       content: {
         title: `${p.nickname}의 트리에 편지를 달아 주세요 🎄`,
         description: "가입 없이 쓸 수 있고, 편지는 크리스마스에 열려요",
-        imageUrl: `${location.origin}/og.jpg`, imageWidth: 1200, imageHeight: 630, link,
+        imageUrl: `${siteOrigin()}/og.jpg`, imageWidth: 1200, imageHeight: 630, link,
       },
       buttons: [{ title: "💌 편지 달러 가기", link }],
     });

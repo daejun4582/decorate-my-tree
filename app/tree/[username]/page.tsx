@@ -1,6 +1,7 @@
 "use client";
 // 트리 보기 + 편지 달기 화면 (메리 트리스마스 · "내 트리를 꾸며조!" 링크를 누르면 열리는 곳)
 import Link from "next/link";
+import { siteOrigin } from "@/lib/site";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import TreeScene from "@/components/TreeScene";
@@ -116,7 +117,7 @@ export default function TreePage() {
   // 링크 보내기 → 공유창 (카톡·문자·링크 복사·QR)
   const [sharing, setSharing] = useState(false);
   async function share() { setSharing(true); }
-  const shareUrl = typeof window === "undefined" ? "" : `${location.origin}/tree/${username}${data?.isOwner ? `?ref=${encodeURIComponent(username)}` : ""}`; // 내 링크엔 ref → '친구 데려오기' 미션
+  const shareUrl = typeof window === "undefined" ? "" : `${siteOrigin()}/tree/${username}${data?.isOwner ? `?ref=${encodeURIComponent(username)}` : ""}`; // 내 링크엔 ref → '친구 데려오기' 미션
   const sharedRef = useRef<Promise<unknown> | null>(null);
   const markShared = () => {
     if (!data?.isOwner) return;

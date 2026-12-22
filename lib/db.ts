@@ -344,6 +344,19 @@ export async function listReplies(me: string): Promise<{ waiting: ReplyAsk[]; do
   return { waiting, done: rows.filter((r) => r.reply === "done").map(slim), maybe: same.filter(once).map(slim) };
 }
 
+/** 내가 답장을 부탁한 트리 주인들 (내 트리가 없으면 아직 주인에게 안 보여요 → 트리를 만들라고 알려 줘요) */
+export async function myAsks(me: string): Promise<string[]> {
+  if (!usingPostgres) {
+    const owners: string[] = [];
+    for (const u of await readAll<User>("users/"))
+      if ((await readAll<SavedLetter>(`letters/${u.username}/`)).some((l) => l.fromUser === me && l.reply === "ask")) owners.push(u.nickname);
+    return owners;
+  }
+  const sql = await db();
+  return ((await sql`SELECT u.nickname, max(l.created_at) t FROM letters l JOIN users u ON u.username = l.owner
+    WHERE l.from_user = ${me} AND l.reply = 'ask' GROUP BY u.nickname ORDER BY t DESC LIMIT 20`) as { nickname: string }[]).map((r) => r.nickname);
+}
+
 /** 이름이 같은 회원이 그 친구가 맞는지 주인이 골랐어요. 맞으면 그 사람 편지로 잇고, 아니면 다시 안 물어봐요 */
 export async function settleMatch(me: string, username: string, yes: boolean): Promise<boolean> {
   const m = (await listReplies(me)).maybe.find((x) => x.username === username);
