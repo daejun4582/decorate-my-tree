@@ -156,7 +156,9 @@ function InstaStory({ url, owner, onBack, onClose, onShared, onToast }: Pick<Pro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const copyLink = () => navigator.clipboard?.writeText(url).then(() => setCopied(true)).catch(() => {});
+  // 스토리 링크엔 표시를 붙여요 → 인스타로 몇 명이 와서 편지·가입했는지 따로 셀 수 있어요
+  const storyUrl = `${url}${url.includes("?") ? "&" : "?"}from=insta`;
+  const copyLink = () => navigator.clipboard?.writeText(storyUrl).then(() => setCopied(true)).catch(() => {});
   const send = async () => {
     void copyLink(); // 공유창이 뜨기 전에 먼저 (스토리에서 붙여넣기만 하면 되게)
     if (!canShare) { onShared(); onToast?.("그림을 저장하고 링크도 복사했어요!"); return; }

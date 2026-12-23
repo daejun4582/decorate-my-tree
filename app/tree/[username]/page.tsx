@@ -256,6 +256,7 @@ export default function TreePage() {
             setWriting(false);
             flash("💌 편지를 달았어요!");
             try { if (sessionStorage.getItem(refKey(owner.username))) count("letter"); } catch { /* 괜찮아요 */ }
+            if (track.fromInsta()) track.act("iletter");
             await load();
             malangBus.did({ kind: "wrote", to: owner.nickname, user: owner.username, reply }); // 말랑이가 선물과 다음 할 일을 알려 줘요
           }}
