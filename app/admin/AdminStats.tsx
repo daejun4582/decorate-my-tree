@@ -13,27 +13,29 @@ export default function AdminStats({ s }: { s: Stats }) {
   const totalSec = Object.keys(SCREENS).reduce((a, k) => a + v(`sec:${k}`), 0);
   const acts = Object.entries(ACTS).map(([k, name]) => ({ name, n: v(`act:${k}`) })).sort((a, b) => b.n - a.n);
   const screens = Object.entries(SCREENS).map(([k, name]) => ({ name, views: v(`view:${k}`), sec: v(`sec:${k}`) })).sort((a, b) => b.sec - a.sec);
-  // 오늘 숫자를 크게, 어제 하루와 나란히
+  // 전체 숫자를 크게, 그 아래 오늘 늘어난 만큼 (어제 하루와 나란히)
   const cards = [
-    { k: "✉️ 편지", n: today.letters, y: yest?.letters, big: true },
-    { k: "📣 링크 공유", n: today.share, y: yest?.share, big: true },
-    { k: "👀 친구가 링크 열기", n: today.open, y: yest?.open },
-    { k: "🙋 가입", n: today.users, y: yest?.users },
+    { k: "🙋 가입", n: s.users, t: today.users, y: yest?.users },
+    { k: "✉️ 편지", n: s.letters, t: today.letters, y: yest?.letters },
+    { k: "📣 링크 공유", n: s.link.share.total, t: today.share, y: yest?.share },
+    { k: "👀 친구가 링크 열기", n: s.link.open.total, t: today.open, y: yest?.open },
   ];
   return (
     <section className="card admin-stats">
       <h1>📊 현황판</h1>
       <p className="sub">새로고침하면 지금 숫자로 바뀌어요 · 날짜는 한국 시간</p>
-      <h2 className="as-today">오늘 <small>방문 {today.visit.toLocaleString()}번</small></h2>
       <dl className="as-cards">
         {cards.map((c) => (
-          <div key={c.k} className={c.big ? "big" : undefined}>
+          <div key={c.k}>
             <dt>{c.k}</dt>
-            <dd>{c.n.toLocaleString()}{c.y !== undefined && <small className={c.n >= c.y ? "up" : "down"}>어제 하루 {c.y.toLocaleString()}</small>}</dd>
+            <dd>{c.n.toLocaleString()}
+              <b className="as-plus">오늘 +{c.t.toLocaleString()}</b>
+              {c.y !== undefined && <small>어제 +{c.y.toLocaleString()}</small>}
+            </dd>
           </div>
         ))}
       </dl>
-      <p className="as-total">전체 · 편지 <b>{s.letters.toLocaleString()}</b> · 회원 <b>{s.users.toLocaleString()}</b> · 트리 <b>{s.trees.toLocaleString()}</b></p>
+      <p className="as-total">오늘 방문 <b>{today.visit.toLocaleString()}</b> · 만든 트리 <b>{s.trees.toLocaleString()}</b></p>
 
       <h2>최근 7일</h2>
       <table className="as-week">
