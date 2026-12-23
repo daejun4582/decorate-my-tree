@@ -7,39 +7,44 @@ const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-"
 
 export default function AdminStats({ s }: { s: Stats }) {
   const today = s.days[0];
-  const max = Math.max(1, ...s.days.map((d) => Math.max(d.users, d.letters)));
+  const yest = s.days[1];
+  const max = Math.max(1, ...s.days.map((d) => Math.max(d.letters, d.share)));
   const v = (k: string) => s.visit[k] ?? 0, visits = v("visit");
   const totalSec = Object.keys(SCREENS).reduce((a, k) => a + v(`sec:${k}`), 0);
   const acts = Object.entries(ACTS).map(([k, name]) => ({ name, n: v(`act:${k}`) })).sort((a, b) => b.n - a.n);
   const screens = Object.entries(SCREENS).map(([k, name]) => ({ name, views: v(`view:${k}`), sec: v(`sec:${k}`) })).sort((a, b) => b.sec - a.sec);
+  // 오늘 숫자를 크게, 어제 하루와 나란히
   const cards = [
-    { k: "가입", n: s.users, today: today.users },
-    { k: "편지", n: s.letters, today: today.letters },
-    { k: "만든 트리", n: s.trees },
-    { k: "편지 받은 트리", n: s.treesWithLetters },
+    { k: "✉️ 편지", n: today.letters, y: yest?.letters, big: true },
+    { k: "📣 링크 공유", n: today.share, y: yest?.share, big: true },
+    { k: "👀 친구가 링크 열기", n: today.open, y: yest?.open },
+    { k: "🙋 가입", n: today.users, y: yest?.users },
   ];
   return (
     <section className="card admin-stats">
       <h1>📊 현황판</h1>
       <p className="sub">새로고침하면 지금 숫자로 바뀌어요 · 날짜는 한국 시간</p>
+      <h2 className="as-today">오늘 <small>방문 {today.visit.toLocaleString()}번</small></h2>
       <dl className="as-cards">
         {cards.map((c) => (
-          <div key={c.k}>
+          <div key={c.k} className={c.big ? "big" : undefined}>
             <dt>{c.k}</dt>
-            <dd>{c.n.toLocaleString()}{c.today !== undefined && <small>오늘 +{c.today.toLocaleString()}</small>}</dd>
+            <dd>{c.n.toLocaleString()}{c.y !== undefined && <small className={c.n >= c.y ? "up" : "down"}>어제 하루 {c.y.toLocaleString()}</small>}</dd>
           </div>
         ))}
       </dl>
+      <p className="as-total">전체 · 편지 <b>{s.letters.toLocaleString()}</b> · 회원 <b>{s.users.toLocaleString()}</b> · 트리 <b>{s.trees.toLocaleString()}</b></p>
 
       <h2>최근 7일</h2>
-      <table>
-        <thead><tr><th scope="col">날짜</th><th scope="col">가입</th><th scope="col">편지</th></tr></thead>
+      <table className="as-week">
+        <thead><tr><th scope="col">날짜</th><th scope="col">편지</th><th scope="col">공유</th><th scope="col">가입</th></tr></thead>
         <tbody>
           {s.days.map((d, i) => (
             <tr key={d.day}>
               <th scope="row">{i === 0 ? "오늘" : `${+d.day.slice(5, 7)}/${+d.day.slice(8)}`}</th>
-              <td><i className="u" style={{ width: `${(d.users / max) * 60}%` }} />{d.users}</td>
-              <td><i className="l" style={{ width: `${(d.letters / max) * 60}%` }} />{d.letters}</td>
+              <td><i className="l" style={{ width: `${(d.letters / max) * 45}%` }} />{d.letters}</td>
+              <td><i className="s" style={{ width: `${(d.share / max) * 45}%` }} />{d.share}</td>
+              <td>{d.users}</td>
             </tr>
           ))}
         </tbody>

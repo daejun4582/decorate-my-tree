@@ -491,7 +491,7 @@ export type AdminStats = {
   invitedToday: number;
   visit: Record<string, number>; // 최근 7일 관심·체류시간 (lib/visitKeys.ts)
   link: Record<StatKey, { total: number; today: number }>; // 링크 보내기·열기·편지 횟수
-  days: { day: string; users: number; letters: number }[]; // 최근 7일, 오늘부터 (한국 시간)
+  days: { day: string; users: number; letters: number; share: number; open: number; visit: number }[]; // 최근 7일, 오늘부터 (한국 시간)
 };
 
 /** 링크 공유 횟수: share 보내기 / open 친구가 링크 열기 / letter 그 링크로 와서 편지 쓰기 */
@@ -523,6 +523,11 @@ const visitStats = (rows: StatRow[], from: string) => {
   for (const r of rows) if (r.day >= from) out[r.key] = (out[r.key] ?? 0) + r.n;
   return out;
 };
+/** 그날의 공유·링크 열기·방문 횟수 */
+const dayStats = (rows: StatRow[], day: string) => {
+  const g = (k: string) => rows.find((r) => r.day === day && r.key === k)?.n ?? 0;
+  return { share: g("share"), open: g("open"), visit: g("visit") };
+};
 const linkStats = (rows: StatRow[]) => Object.fromEntries(STAT_KEYS.map((k) => {
   const mine = rows.filter((r) => r.key === k);
   return [k, { total: mine.reduce((a, r) => a + r.n, 0), today: mine.find((r) => r.day === kstDay())?.n ?? 0 }];
@@ -541,7 +546,7 @@ export async function adminStats(): Promise<AdminStats> {
       shared: malang.filter((m) => m.shared).length, invited: malang.filter((m) => m.referredBy).length,
       invitedToday: (await Promise.all(users.filter((u) => kstDay(Date.parse(u.createdAt)) === days[0]).map((u) => readJSON<MalangRec>(`malang/${u.username}.json`)))).filter((m) => m?.referredBy).length,
       link: linkStats(st), visit: visitStats(st, days[6]),
-      days: days.map((day) => ({ day, users: on(users, day), letters: on(letters, day) })),
+      days: days.map((day) => ({ day, users: on(users, day), letters: on(letters, day), ...dayStats(st, day) })),
     };
   }
   const sql = await db();
@@ -561,5 +566,5 @@ export async function adminStats(): Promise<AdminStats> {
     sql`SELECT to_char(day, 'YYYY-MM-DD') AS day, key, n FROM stats`,
   ]) as [Omit<AdminStats, "days" | "link" | "visit">[], { day: string; n: number }[], { day: string; n: number }[], StatRow[]];
   const n = (rows: { day: string; n: number }[], day: string) => rows.find((r) => r.day === day)?.n ?? 0;
-  return { ...t, link: linkStats(st), visit: visitStats(st, days[6]), days: days.map((day) => ({ day, users: n(u, day), letters: n(l, day) })) };
+  return { ...t, link: linkStats(st), visit: visitStats(st, days[6]), days: days.map((day) => ({ day, users: n(u, day), letters: n(l, day), ...dayStats(st, day) })) };
 }
