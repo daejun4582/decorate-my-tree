@@ -513,6 +513,7 @@ export default function MalangDock() {
     void loaded.then(() => setTimeout(() => {
       if (location.pathname !== here || bubbleRef.current?.guide || tourRef.current !== null || sceneRef.current || document.querySelector(".modal-bg")) return;
       if (guideOnce()) return;
+      if (/^\/(login|signup|welcome|forgot|account|edit)/.test(here)) return; // 입력하는 화면에선 아무 말이나 띄워서 칸을 가리지 않아요
       if (r < 0.3) say(contextLine(), 3);
       else if (r < 0.4) showTip();
     }, 700));

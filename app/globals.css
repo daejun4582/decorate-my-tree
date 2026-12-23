@@ -250,7 +250,8 @@ button, input, textarea, select { font: inherit; }
 .palette { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
 .palette button { border: 2px solid #eadfcf; background: #fff; border-radius: 12px; padding: 8px 2px; cursor: pointer; font-size: 12px; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .palette button .e { font-size: 24px; }
-.palette button { line-height: 1.25; word-break: keep-all; }
+.palette button { line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; min-width: 0; }
+@media (max-width: 340px) { .palette button { font-size: 11px; letter-spacing: -0.3px; } .palette img, .palette .thumb-loading { width: 48px; height: 48px; } }
 .palette img, .thumb-loading { width: 56px; height: 56px; display: block; }
 .thumb-loading { border-radius: 10px; background: #f3e9da; animation: pulse 1s infinite alternate; }
 @keyframes pulse { to { opacity: .5; } }
@@ -344,6 +345,7 @@ button, input, textarea, select { font: inherit; }
 .size-row button { display: inline-flex; align-items: center; gap: 6px; border: 2px solid #eadfcf; background: #fff; color: var(--ink); border-radius: 999px; padding: 5px 12px; cursor: pointer; font-size: 13px; }
 .size-row button.on { border-color: var(--red); background: #fff0ef; }
 .size-row i { display: inline-block; border-radius: 50%; background: #f2b8c6; }
+@media (max-width: 340px) { .size-row { gap: 4px; } .size-row span { margin-right: 0; } .size-row button { padding: 5px 8px; gap: 4px; } }
 .pal-dots { display: inline-flex; margin-right: 2px; }
 .pal-dots i { width: 12px; height: 12px; border-radius: 50%; margin-right: -3px; border: 2px solid #fff; }
 
