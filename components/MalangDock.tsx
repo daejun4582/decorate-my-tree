@@ -575,7 +575,10 @@ export default function MalangDock() {
           const st0 = stRef.current, t = treeRef.current;
           if (bubbleRef.current?.guide || tourRef.current !== null || sceneRef.current || document.querySelector(".modal-bg")) return;
           const w = st0.user ? null : wroteTo();
-          if (w && !/^\/(login|signup|welcome|forgot)/.test(location.pathname)) show({ text: `${w.n}님의 답장, 아직 받을 수 있어요! 내 트리만 만들면 돼요`, action: askAction(w), guide: true }); // 편지만 쓰고 나갔다가 다시 온 손님
+          if (!st0.user && hasGuestTree() && !/^\/(edit|login|signup|welcome|forgot)/.test(location.pathname)) // 가입 전에 꾸미다 저장 안 하고 나갔던 손님
+            openScene({ title: "꾸미던 트리가 기다리고 있어요! 🎄", text: `지난번에 꾸민 트리가 그대로 남아 있어요. 저장만 하면 내 트리 링크가 생겨서 친구들이 편지를 달아 줄 수 있어요.${w ? ` ${w.n}님의 답장도 받을 수 있어요!` : ""}`,
+              main: { label: "🎄 이어서 저장하기", run: () => { track.act("guestback"); closeScene(); router.push("/edit"); } }, later: { label: "나중에 할래요", run: closeScene } }, 0, "guestbackshow");
+          else if (w && !/^\/(login|signup|welcome|forgot)/.test(location.pathname)) show({ text: `${w.n}님의 답장, 아직 받을 수 있어요! 내 트리만 만들면 돼요`, action: askAction(w), guide: true }); // 편지만 쓰고 나갔다가 다시 온 손님
           else if (t && !t.isOwner && matchMedia("(max-width: 600px)").matches) say(`${t.ownerNickname}님의 트리에 왔어요!`, 4); // 편지 달기 버튼은 화면에 크게 있어요
           else if (!st0.user && t && !t.isOwner) show({ text: `안녕! 여기는 ${t.ownerNickname}님의 트리예요 🎄 편지를 써서 장식으로 달아 주세요!`, action: { label: "💌 편지 쓰기", run: () => treeRef.current?.onWrite?.() }, guide: true });
           else if (!st0.user && location.pathname === "/") say("안녕! 저를 꾹 눌러 보세요!", 4); // 만들기 버튼은 화면에 크게 있어요

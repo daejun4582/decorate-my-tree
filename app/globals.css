@@ -682,3 +682,4 @@ a.mp-chip { text-decoration: none; }
 .mp-chip.bgm-toggle { padding: 4px 10px; font-size: 13px; flex: none; white-space: nowrap; }
 .mp-chip.bgm-toggle.on { background: #ffe9a8; border-color: #f0c64a; }
 .mpl-icon.bgm-toggle { width: auto; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+.join-sheet .leave-anyway { margin-top: 8px; color: var(--muted, #8a7a6a); background: transparent; box-shadow: none; font-weight: 500; }

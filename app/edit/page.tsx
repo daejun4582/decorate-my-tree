@@ -12,7 +12,7 @@ import ModelThumb from "@/components/ModelThumb";
 import { ASSETS, HAS_KAYKIT, PASTEL_TREE_KEY, TREE_MODELS, canToggleStar, usesOwnStar, type Category } from "@/lib/assets";
 import { PASTEL_PALETTES, resolvePalette } from "@/lib/pastelTree";
 import { ROOM_THEMES, getTheme } from "@/lib/themes";
-import { DEFAULT_TREE, sanitizeTree, toAbsoluteDecorations, type Decoration, type TreeConfig } from "@/lib/types";
+import { DEFAULT_TREE, openDate, sanitizeTree, toAbsoluteDecorations, type Decoration, type TreeConfig } from "@/lib/types";
 
 // 트리 색은 KayKit 원래 색에 곱해져요 (흰색 = 원래 색)
 const PRESETS: { name: string; patch: Partial<TreeConfig> }[] = [
@@ -63,6 +63,9 @@ export default function EditPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [guest, setGuest] = useState<{ kakao: boolean } | null>(null); // 가입 전에 꾸미는 중
   const [joinOpen, setJoinOpen] = useState(false); // 가입 전: 저장 누르면 가입 창
+  const [leaveTo, setLeaveTo] = useState<string | null>(null); // 가입 전: 저장 안 하고 나가려던 곳 ("back" = 뒤로 가기) → 한 번 더 물어봐요
+  const dirty = useRef(false); // 가입 전에 꾸민 게 있는지 (기본 트리 그대로면 묻지 않아요)
+  const okLeave = useRef(false); // 가입하러 가거나 '그냥 나갈래요'를 눌렀으면 더 묻지 않아요
   const [adopting, setAdopting] = useState(false); // 가입하고 돌아와서 꾸민 트리 저장 중
   // 저장 안 한 꾸미기는 이 브라우저에 남겨 둬요 → 뒤로 가거나 창을 닫아도 이어서 할 수 있어요
   const base = useRef(""); // 서버에 저장돼 있는 모습
@@ -121,8 +124,45 @@ export default function EditPage() {
 
   useEffect(() => {
     if (!tree || !guest) return;
-    if (JSON.stringify(tree) === base.current) clearGuestTree(); else writeGuestTree(tree);
+    dirty.current = JSON.stringify(tree) !== base.current;
+    if (!dirty.current) clearGuestTree(); else writeGuestTree(tree);
   }, [tree, guest]);
+
+  // 가입 전에 꾸미다가 저장 안 하고 나가려 하면 한 번 더 물어봐요 (링크 누르기 · 뒤로 가기 · 창 닫기)
+  useEffect(() => {
+    if (!guest) return;
+    const ask = (to: string) => { setJoinOpen(false); setLeaveTo(to); track.act("leaveshow"); };
+    const onClick = (e: MouseEvent) => {
+      if (okLeave.current || !dirty.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      const u = new URL(a.href, location.href);
+      if (u.origin === location.origin && /^\/(signup|login|api\/auth\/kakao)/.test(u.pathname)) { okLeave.current = true; return; } // 가입·로그인하러 가는 길 (꾸민 건 그대로 저장돼요)
+      if (u.origin === location.origin && u.pathname === "/edit") return;
+      e.preventDefault(); e.stopPropagation(); // <Link> 가 먼저 움직이지 않게 (창 전체에서 먼저 잡아요)
+      ask(u.origin === location.origin ? u.pathname + u.search + u.hash : u.href);
+    };
+    const onUnload = (e: BeforeUnloadEvent) => { if (okLeave.current || !dirty.current) return; e.preventDefault(); e.returnValue = ""; }; // 컴퓨터에서 창을 닫을 때 (휴대폰은 대부분 무시해요)
+    // 뒤로 가기: 같은 주소를 한 칸 더 쌓아 두고, 뒤로 가면 물어본 뒤 다시 쌓아요
+    window.history.pushState(window.history.state, "", location.href);
+    const onPop = () => {
+      if (okLeave.current || !dirty.current) { okLeave.current = true; window.history.back(); return; }
+      window.history.pushState(window.history.state, "", location.href);
+      ask("back");
+    };
+    window.addEventListener("click", onClick, true);
+    window.addEventListener("beforeunload", onUnload);
+    window.addEventListener("popstate", onPop);
+    return () => { window.removeEventListener("click", onClick, true); window.removeEventListener("beforeunload", onUnload); window.removeEventListener("popstate", onPop); };
+  }, [guest]);
+
+  const leaveAnyway = () => {
+    const to = leaveTo; okLeave.current = true; setLeaveTo(null); track.act("leavego");
+    if (to !== "back") { if (to && /^https?:/.test(to)) location.href = to; else router.push(to ?? "/"); return; }
+    window.history.go(-2); // 쌓아 둔 한 칸 + 원래 뒤로 가기
+    setTimeout(() => { if (location.pathname === "/edit") router.replace("/"); }, 500); // 링크로 바로 들어와 돌아갈 곳이 없으면 첫 화면으로
+  };
+  const daysLeft = Math.ceil((openDate().getTime() - Date.now()) / 864e5);
 
   useEffect(() => {
     if (!tree || !draftKey || adopting) return;
@@ -423,15 +463,18 @@ export default function EditPage() {
           <button className="btn green block" onClick={save} disabled={saving}>{saving ? "저장 중..." : guest ? "💾 저장하고 내 트리 만들기" : "💾 저장하고 내 트리 보기"}</button>
         </div>
       </aside>
-      {joinOpen && guest && (
-        <div className="modal-bg" onClick={() => setJoinOpen(false)}>
+      {(joinOpen || leaveTo !== null) && guest && (
+        <div className="modal-bg" onClick={() => { setJoinOpen(false); setLeaveTo(null); }}>
           <div className="modal join-sheet" role="dialog" aria-modal="true" aria-labelledby="join-title" onClick={(e) => e.stopPropagation()}>
-            <button className="close" aria-label="닫기" onClick={() => setJoinOpen(false)}>×</button>
-            <h2 id="join-title">거의 다 됐어요! 🎄</h2>
-            <p className="sub">가입만 하면 꾸민 트리가 그대로 저장되고, 친구들에게 보낼 내 트리 링크가 생겨요.</p>
+            <button className="close" aria-label="닫기" onClick={() => { setJoinOpen(false); setLeaveTo(null); }}>×</button>
+            <h2 id="join-title">{leaveTo !== null ? "잠깐만요! 아직 저장 안 됐어요 🎄" : "거의 다 됐어요! 🎄"}</h2>
+            <p className="sub">{leaveTo !== null
+              ? `지금 나가면 친구들이 편지를 달아 줄 내 트리 링크가 안 생겨요. 가입만 하면 꾸민 그대로 저장돼요.${daysLeft > 0 ? ` 크리스마스 D-${daysLeft}!` : ""}`
+              : "가입만 하면 꾸민 트리가 그대로 저장되고, 친구들에게 보낼 내 트리 링크가 생겨요."}</p>
             {guest.kakao && <KakaoButton label="카카오로 3초 만에 저장하기" />}
             <Link className={`btn block ${guest.kakao ? "ghost join-alt" : ""}`} href="/signup">{guest.kakao ? "아이디로 가입하기" : "가입하고 저장하기"}</Link>
             <p className="foot">이미 계정이 있나요? <Link href="/login">로그인</Link></p>
+            {leaveTo !== null && <button type="button" className="btn ghost block leave-anyway" onClick={leaveAnyway}>그냥 나갈래요</button>}
             <p className="note">꾸민 건 이 기기에 남아 있어요. 다른 데 다녀와도 그대로예요.</p>
           </div>
         </div>
