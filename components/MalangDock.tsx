@@ -305,7 +305,8 @@ export default function MalangDock() {
       if (ok === null) local.set("malangReply", want); // 다음에 다시
       else if (ok) {
         local.set("malangWroteTo", null);
-        if (d.metrics.tree) setTimeout(() => say(`${want.n}님에게 답장해 달라고 알렸어요!`, 4), 1500);
+        // 방금 트리를 만들어서 곧 '내 트리 완성!'이 뜨면 거기서 알려 줘요 (말풍선은 창에 가려요)
+        if (d.metrics.tree && local.get<string | null>("malangJustBuilt", null) !== d.user) setTimeout(() => say(`${want.n}님에게 답장해 달라고 알렸어요!`, 4), 1500);
         else local.set("malangReplyName", want.n);
       }
     }
@@ -485,8 +486,10 @@ export default function MalangDock() {
     const stopListen = () => GESTURES.forEach((g) => window.removeEventListener(g, resume, true));
     const resume = () => { if (!malangBgm.wanted || malangBgm.on) return stopListen(); malangBgm.start(); track.act("musicauto");
       // 갑자기 소리가 나면 놀라니까, 말랑이가 제일 먼저 끄는 법부터 알려 줘요 (다른 창이 떠 있으면 그 창이 먼저)
-      const carolTip = () => {
-        if (sceneRef.current || !malangBgm.on) return;
+      // 편지 쓰기 같은 창이 열려 있으면 말풍선이 창 뒤에 가려져요 → 창을 닫을 때까지 기다렸다가 알려 줘요 (최대 2분)
+      const carolTip = (tries = 0): void => {
+        if (!malangBgm.on) return;
+        if (sceneRef.current || document.querySelector(".modal-bg")) { if (tries < 80) setTimeout(() => carolTip(tries + 1), 1500); return; }
         show({ text: "🎵 크리스마스 캐럴을 작게 틀었어요! 시끄러우면 바로 끌 수 있어요", action: { label: "⏸ 캐럴 끄기", run: () => { track.act("musicoff"); malangBgm.set(false); say("껐어요! ⚙️설정에서 다시 틀 수 있어요", 3); } }, more: { label: "⚙️ 소리 조절", run: () => setOpen(true) } }, 8);
       };
       // '잡아당겨 보세요'를 말하는 중이면 그 말을 덮지 않고, 다 말하거나 만져 본 뒤에 알려 줘요
@@ -626,7 +629,7 @@ export default function MalangDock() {
   // '잡아당겨 보세요'가 끝나면 (만져 봤거나 시간이 다 됐거나) 미뤄 둔 캐럴 안내를 띄워요
   useEffect(() => {
     if (coax || !carolPending.current) return;
-    const t = setTimeout(() => { const f = carolPending.current; carolPending.current = null; if (f && !sceneRef.current && !bubbleRef.current?.guide) f(); }, 2500);
+    const t = setTimeout(() => { const f = carolPending.current; carolPending.current = null; if (f && !bubbleRef.current?.guide) f(); }, 2500);
     return () => clearTimeout(t);
   }, [coax]);
 
