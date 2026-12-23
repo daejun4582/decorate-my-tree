@@ -685,3 +685,10 @@ a.mp-chip { text-decoration: none; }
 .mp-chip.bgm-toggle.on { background: #ffe9a8; border-color: #f0c64a; }
 .mpl-icon.bgm-toggle { width: auto; padding: 0 10px; font-size: 13px; white-space: nowrap; }
 .join-sheet .leave-anyway { margin-top: 8px; color: var(--muted, #8a7a6a); background: transparent; box-shadow: none; font-weight: 500; }
+
+/* 꾸미기 기본 세트 */
+.set-pick .set-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.set-pick .set-grid button { display: flex; align-items: center; gap: 6px; padding: 10px 10px; border-radius: 14px; border: 2px solid #eadcc8; background: #fffaf2; color: var(--ink); font-weight: 700; font-size: 14px; cursor: pointer; text-align: left; word-break: keep-all; min-width: 0; }
+.set-pick .set-grid button span { font-size: 20px; }
+.set-pick .set-grid button.on { border-color: #d9534f; background: #fff0ec; }
+.set-pick .note { margin: 0 0 10px; }

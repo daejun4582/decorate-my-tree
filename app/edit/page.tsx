@@ -12,6 +12,7 @@ import ModelThumb from "@/components/ModelThumb";
 import { ASSETS, HAS_KAYKIT, PASTEL_TREE_KEY, TREE_MODELS, canToggleStar, usesOwnStar, type Category } from "@/lib/assets";
 import { PASTEL_PALETTES, resolvePalette } from "@/lib/pastelTree";
 import { ROOM_THEMES, getTheme } from "@/lib/themes";
+import { TREE_SETS, applyTreeSet, matchTreeSet } from "@/lib/treeSets";
 import { DEFAULT_TREE, openDate, sanitizeTree, toAbsoluteDecorations, type Decoration, type TreeConfig } from "@/lib/types";
 
 // 트리 색은 KayKit 원래 색에 곱해져요 (흰색 = 원래 색)
@@ -78,7 +79,7 @@ export default function EditPage() {
       const m = await fetch("/api/me").then((r) => r.json());
       if (!m.user) {
         // 가입 전: 기본 트리로 시작하고, 꾸민 건 이 기기에 남겨 둬요
-        const start = toAbsoluteDecorations(sanitizeTree(DEFAULT_TREE));
+        const start = applyTreeSet(toAbsoluteDecorations(sanitizeTree(DEFAULT_TREE)), TREE_SETS[0]); // 이미 꾸며진 세트로 시작해요
         base.current = JSON.stringify(start);
         const g = readGuestTree();
         setRestored(!!g);
@@ -93,7 +94,9 @@ export default function EditPage() {
       const t = await res.json();
       // 예전 방식으로 저장된 소품 위치는 실제 자리로 바꿔서 시작 (저장하면 새 방식으로 저장돼요)
       const loaded = toAbsoluteDecorations(t.tree);
-      const start = loaded.title === DEFAULT_TREE.title && !m.user.hasTree ? { ...loaded, title: `${m.user.nickname}의 트리` } : loaded;
+      const named = loaded.title === DEFAULT_TREE.title && !m.user.hasTree ? { ...loaded, title: `${m.user.nickname}의 트리` } : loaded;
+      // 트리가 아직 없으면 이미 꾸며진 세트로 시작해요
+      const start = !m.user.hasTree && named.decorations.length === 0 ? applyTreeSet(named, TREE_SETS[0]) : named;
       base.current = JSON.stringify(start);
       // 가입 전에 꾸민 트리가 있고 아직 내 트리가 없으면 → 그대로 저장하고 내 트리로 (이미 트리가 있으면 덮어쓰지 않아요)
       const g = readGuestTree();
@@ -274,6 +277,21 @@ export default function EditPage() {
             저장 안 한 꾸미기를 불러왔어요
             <button type="button" className="linkish" onClick={() => { setTree(JSON.parse(base.current)); setHistory([]); setSelectedId(null); setRestored(false); }}>버리기</button>
           </p>
+        )}
+
+        {(!me || !me.hasTree) && (
+          <section className="set-pick">
+            <h3>✨ 세트 고르기</h3>
+            <p className="note">이미 꾸며진 세트예요. 마음에 드는 걸 고르고 <b>트리 색만 바꿔도</b> 충분해요!</p>
+            <div className="set-grid">
+              {TREE_SETS.map((s) => (
+                <button key={s.id} type="button" className={matchTreeSet(tree) === s.id ? "on" : ""}
+                  onClick={() => { track.act("treeset"); setSelectedId(null); update(applyTreeSet(tree, s)); }}>
+                  <span aria-hidden>{s.emoji}</span>{s.name}
+                </button>
+              ))}
+            </div>
+          </section>
         )}
 
         <section>
