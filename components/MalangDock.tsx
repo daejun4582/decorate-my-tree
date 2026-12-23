@@ -53,7 +53,8 @@ const FUN = [
 // ⚙️ 설정창·놀이터를 알려 주는 말 (버튼이 달린 말풍선으로 나와요)
 const TIP_SIZE = ["저를 더 크게 보고 싶으면 발밑 ⚙️ 설정에서 크기를 바꿔 봐요!", "너무 크거나 작으면 ⚙️ 설정에서 크기를 고를 수 있어요"];
 const TIP_PLAY = ["저를 크~게 마음껏 주무르고 싶으면 말랑 놀이터로 와요!", "말랑 놀이터에 가면 저를 화면 가득 만질 수 있어요 🎮"];
-const COAX = "저를 만져 보세요! 꾹 누르면 말랑해요"; // 아직 한 번도 안 만져 본 사람에게
+const COAX = "저를 잡아당겨 보세요! 쭈욱 늘어나요"; // 아직 한 번도 안 만져 본 사람에게 (한 방문에 두 번까지)
+const COAX_MAX = 2;
 const STRETCH = ["으아~ 늘어난다!", "띠용!", "쭈욱~", "놓으면 돌아가요~", "어디까지 늘어나나 볼까요?"];
 
 function ddayLines(d: number) {
@@ -116,6 +117,15 @@ export default function MalangDock() {
   const [bgm, setBgm] = useState({ on: false, title: "" });
   const tourRef = useRef(tour); tourRef.current = tour;
   const [coax, setCoax] = useState(false); // '만져 보세요' 하면서 혼자 말랑말랑 움직이는 중
+  const coaxRef = useRef(false); coaxRef.current = coax;
+  const carolPending = useRef<(() => void) | null>(null); // '잡아당겨 보세요'를 말하는 중에 캐럴이 켜지면, 다 말한 뒤에 끄는 법을 알려 줘요
+  /** 아직 안 만져 본 사람에게 '잡아당겨 보세요' (한 방문에 COAX_MAX 번까지) */
+  const coaxNow = () => {
+    let n = 0;
+    try { n = Number(sessionStorage.getItem("malangCoaxN") ?? 0); if (n >= COAX_MAX) return false; sessionStorage.setItem("malangCoaxN", String(n + 1)); } catch { return false; }
+    say(COAX, 7); setCoax(true); track.act("coaxshow");
+    return true;
+  };
   const firstTouch = useRef(false);
   const [atTop, setAtTop] = useState(true); // 첫 화면(랜딩) 맨 위에선 큰 버튼 위에 서 있다가, 내리면 구석으로 가요
   useEffect(() => {
@@ -475,10 +485,12 @@ export default function MalangDock() {
     const stopListen = () => GESTURES.forEach((g) => window.removeEventListener(g, resume, true));
     const resume = () => { if (!malangBgm.wanted || malangBgm.on) return stopListen(); malangBgm.start(); track.act("musicauto");
       // 갑자기 소리가 나면 놀라니까, 말랑이가 제일 먼저 끄는 법부터 알려 줘요 (다른 창이 떠 있으면 그 창이 먼저)
-      setTimeout(() => {
+      const carolTip = () => {
         if (sceneRef.current || !malangBgm.on) return;
         show({ text: "🎵 크리스마스 캐럴을 작게 틀었어요! 시끄러우면 바로 끌 수 있어요", action: { label: "⏸ 캐럴 끄기", run: () => { track.act("musicoff"); malangBgm.set(false); say("껐어요! ⚙️설정에서 다시 틀 수 있어요", 3); } }, more: { label: "⚙️ 소리 조절", run: () => setOpen(true) } }, 8);
-      }, 400);
+      };
+      // '잡아당겨 보세요'를 말하는 중이면 그 말을 덮지 않고, 다 말하거나 만져 본 뒤에 알려 줘요
+      setTimeout(() => { if (coaxRef.current) carolPending.current = carolTip; else carolTip(); }, 400);
     };
     GESTURES.forEach((g) => window.addEventListener(g, resume, true));
     return () => {
@@ -513,7 +525,8 @@ export default function MalangDock() {
     void loaded.then(() => setTimeout(() => {
       if (location.pathname !== here || bubbleRef.current?.guide || tourRef.current !== null || sceneRef.current || document.querySelector(".modal-bg")) return;
       if (guideOnce()) return;
-      if (/^\/(login|signup|welcome|forgot|account|edit)/.test(here)) return; // 입력하는 화면에선 아무 말이나 띄워서 칸을 가리지 않아요
+      if (/^\/(login|signup|welcome|forgot|account|edit|admin)/.test(here)) return; // 입력하는 화면에선 아무 말이나 띄워서 칸을 가리지 않아요
+      if (!local.get("malangTouched", false) && coaxNow()) return; // 아직 안 만져 봤으면 화면을 옮길 때 한 번 더
       if (r < 0.3) say(contextLine(), 3);
       else if (r < 0.4) showTip();
     }, 700));
@@ -540,6 +553,8 @@ export default function MalangDock() {
         local.set("malangToday", { d: today, n: cnt });
         if (cnt === 10 || cnt === 50 || cnt === 100) { say(`오늘 ${cnt}번째 말랑이에요! 🎉`, 2.6); return; }
         if (tourRef.current !== null) return;
+        // '잡아당겨 보세요'를 보고 만졌으면, 미뤄 둔 캐럴 끄는 법부터 알려 줘요 (다른 안내는 다음에 만질 때)
+        if (carolPending.current) { const f = carolPending.current; carolPending.current = null; firstTouch.current = false; setTimeout(f, 900); return; }
         // 태어나서 처음 만졌을 때: 늘릴 수도 있다는 걸 알려 줘요
         if (firstTouch.current) { firstTouch.current = false; if (!moved) { say("말랑하죠? 쭉 잡아당겨도 돼요!", 3.2); return; } }
         // 소리는 처음에 꺼져 있어요 → 세 번쯤 만져 본 사람에게 딱 한 번만 켤 수 있다고 알려 줘요
@@ -593,7 +608,7 @@ export default function MalangDock() {
         // 아직 만져 본 적 없으면 인사 대신 '만져 보세요'부터 말해요 (원래 안내는 그 뒤에 이어져요)
         if (!local.get("malangTouched", false) && !local.get("malangToday", null)) coaxing = setTimeout(() => {
           if (tourRef.current !== null || sceneRef.current || document.querySelector(".modal-bg") || /^\/(edit|login|signup|welcome|forgot|account|admin)/.test(location.pathname)) return;
-          say(COAX, 6); setCoax(true);
+          coaxNow();
         }, 1450);
       }
     } catch { /* 저장이 안 되면 인사는 건너뛰어요 */ }
@@ -605,8 +620,14 @@ export default function MalangDock() {
   useEffect(() => {
     if (!coax) return;
     const poke = () => engineRef.current?.poke();
-    const first = setTimeout(poke, 450), t = setInterval(() => setTimeout(poke, 450), 1500), end = setTimeout(() => setCoax(false), 6000);
+    const first = setTimeout(poke, 450), t = setInterval(() => setTimeout(poke, 450), 1500), end = setTimeout(() => setCoax(false), 7000);
     return () => { clearTimeout(first); clearInterval(t); clearTimeout(end); };
+  }, [coax]);
+  // '잡아당겨 보세요'가 끝나면 (만져 봤거나 시간이 다 됐거나) 미뤄 둔 캐럴 안내를 띄워요
+  useEffect(() => {
+    if (coax || !carolPending.current) return;
+    const t = setTimeout(() => { const f = carolPending.current; carolPending.current = null; if (f && !sceneRef.current && !bubbleRef.current?.guide) f(); }, 2500);
+    return () => clearTimeout(t);
   }, [coax]);
 
   // 친구·꾸미기·크기가 바뀌면 그림/크기만 바꿔요
