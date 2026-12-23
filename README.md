@@ -4,7 +4,9 @@
 
 [![CI](https://github.com/daejun4582/decorate-my-tree/actions/workflows/ci.yml/badge.svg)](https://github.com/daejun4582/decorate-my-tree/actions/workflows/ci.yml)
 
-🌐 **사이트: https://tree-letters-theta.vercel.app**
+🌐 **사이트: https://merry-treesmas.vercel.app**
+
+📈 **숫자를 보고 고친 기록과 마케팅 시도:** [docs/growth](docs/growth/README.md)
 
 나만의 3D 트리를 꾸미고 링크를 친구에게 보내면, 친구들이 트리에 장식으로 편지를 달아 줘요.
 편지는 크리스마스에 열어 봐요. 화면 오른쪽 아래에는 만지면 말랑하게 반응하는 **말랑산타**가 따라다니며 길을 알려 줘요.
