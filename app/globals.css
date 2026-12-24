@@ -698,3 +698,5 @@ a.mp-chip { text-decoration: none; }
 .set-pick .set-grid button span { font-size: 20px; }
 .set-pick .set-grid button.on { border-color: #d9534f; background: #fff0ec; }
 .set-pick .note { margin: 0 0 10px; }
+
+.quest-extra { margin-top: 8px; }

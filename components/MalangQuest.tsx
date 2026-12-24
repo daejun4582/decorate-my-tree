@@ -34,6 +34,8 @@ export type Scene = {
   /** 방금 받은 선물 */
   gifts?: MalangReward[];
   main: { label: string; run: () => void };
+  /** 두 번째 버튼 (예: 같이 쓸 친구 부르기) */
+  extra?: { label: string; run: () => void };
   later: { label: string; run: () => void };
 };
 
@@ -72,6 +74,7 @@ export function QuestScene({ scene, friend, acc }: { scene: Scene; friend: Malan
         )}
         <p>{scene.text}</p>
         <button ref={mainRef} className="btn block" onClick={scene.main.run}>{scene.main.label}</button>
+        {scene.extra && <button className="btn block green quest-extra" onClick={scene.extra.run}>{scene.extra.label}</button>}
         <button className="quest-later" onClick={scene.later.run}>{scene.later.label}</button>
       </div>
     </div>

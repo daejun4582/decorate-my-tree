@@ -20,6 +20,8 @@ import { hasGuestTree } from "@/lib/guestTree";
 import { malangHearts } from "@/lib/malangHearts";
 import GiftIcon from "@/components/GiftIcon";
 import { openDate } from "@/lib/types";
+import { loadKakao, sendKakao } from "@/lib/kakaoShare";
+import { siteOrigin } from "@/lib/site";
 import {
   BASE_ACCS, BASE_FRIENDS, DEFAULT_ACC, EMPTY_METRICS, MALANG_ACCS, MALANG_BOTTOM, MALANG_FRIENDS, MALANG_MISSIONS, malangArt, malangName, missionDone, missionFor, nextMission, rewardName,
   type MalangAcc, type MalangFriend, type MalangMetrics, type MalangMission, type MalangReward,
@@ -222,6 +224,8 @@ export default function MalangDock() {
     sceneRef.current = s; setBubble(null); setLine(null);
     setTimeout(() => { if (sceneRef.current === s) { setScene(s); malangSound.ui(); if (act) track.act(act); } }, delay);
   };
+  /** 열려 있는 창의 글자만 바꿔요 (다시 열리는 효과 없이) */
+  const setSceneNow = (s: Scene) => { sceneRef.current = s; setScene(s); };
   const tourKey = () => `malangTourDone:${stRef.current.user}`;
   const startTour = () => { setHidden(false); local.set("malangHidden", false); setTour(0); };
   /** 트리가 아직 없는 사람이 꾸미기 화면에 왔을 때: 처음이면 큰 장면부터, 보던 중이면 안내를 이어서 */
@@ -265,6 +269,23 @@ export default function MalangDock() {
     track.act("replyask"); local.set("malangReply", { ...w, t: Date.now() }); closeScene(); router.push("/edit"); // 먼저 꾸미고, 저장할 때 가입
   } });
 
+  // 편지를 쓴 사람이 같은 트리에 편지 쓸 친구를 불러요 (단톡에 "나 썼어, 너도 써")
+  // 카톡 친구 고르기 → 휴대폰 공유창 → 링크 복사 순서로. 어떻게 보냈는지 알려 줘요 (못 보냈으면 null)
+  const invite = async (w: { u: string; n: string }): Promise<"sent" | "copied" | null> => {
+    track.act("invite");
+    const url = `${siteOrigin()}/tree/${encodeURIComponent(w.u)}?from=invite`;
+    const text = `나 ${w.n}님 트리에 크리스마스 편지 달았어 🎄 너도 하나 달아 줘! 가입 없이 1분이면 돼`;
+    if (sendKakao({ nickname: w.n, url })) { track.act("invited"); return "sent"; }
+    if (typeof navigator.share === "function") {
+      try { await navigator.share({ title: "메리 트리스마스", text, url }); track.act("invited"); return "sent"; } catch { return null; }
+    }
+    try { await navigator.clipboard.writeText(`${text}\n${url}`); } catch { return null; }
+    track.act("invited");
+    if (!sceneRef.current) say("🔗 링크를 복사했어요! 단톡방에 붙여넣기 해 주세요", 4);
+    return "copied";
+  };
+  const inviteLabel = (n: string) => `📣 ${n}님에게 편지 쓸 친구 부르기`;
+
   // 지금 화면에 맞는 말 한마디
   const contextLine = () => {
     const s = stRef.current, t = treeRef.current;
@@ -288,8 +309,10 @@ export default function MalangDock() {
         const w: Wrote = { u: did.user, n: did.to, t: Date.now() };
         local.set("malangWroteTo", w);
         const ask = askAction(w);
+        loadKakao();
+        const extra = { label: inviteLabel(w.n), run: () => { void invite(w).then((how) => { if (how && sceneRef.current) setSceneNow({ ...sceneRef.current, extra: { label: how === "copied" ? "✓ 링크 복사! 단톡방에 붙여넣기 해요" : "✓ 보냈어요! 또 부르기", run: () => void invite(w) } }); }); } };
         openScene({
-          done: 0, title: `${w.n}님 답장도 받아 볼래요?`,
+          done: 0, title: `${w.n}님 답장도 받아 볼래요?`, extra,
           text: `편지는 잘 달렸어요! ${(() => { const c = treeRef.current?.letterCount; return c && c > 1 ? `${w.n}님 트리엔 벌써 편지가 ${c}통이에요. ` : ""; })()}${dday > 0 ? `크리스마스까지 ${dday}일! ` : ""}지금 내 트리를 만들면 ${w.n}님의 답장도, 다른 친구들 편지도 받을 수 있어요. 가입은 다 꾸민 다음에 해도 돼요.`,
           main: { label: ask.label, run: ask.run! },
           later: { label: "트리 더 구경할래요", run: () => { closeScene(); show({ text: `${w.n}님의 답장을 받고 싶어지면 여기를 눌러요!`, action: ask, guide: true }); } },
@@ -384,7 +407,7 @@ export default function MalangDock() {
       engineRef.current?.bounce(0.14);
       if (answered) show(nextText ? { text: `답장을 달았어요! ${nextText}`, action: nextAct, guide: true }
         : { text: "답장을 달았어요! 기다리던 친구에게 모두 답장했어요 🎉", action: { label: "🏠 내 트리로", href: `/tree/${d.user}` }, guide: true });
-      else if (did.kind === "wrote") show({ text: `편지를 달았어요! ${did.to}님이 크리스마스에 열어 볼 거예요 💌${nm ? ` ${nm.hint}` : ""}`, action: nm ? actionFor(nm) : { label: "💌 다른 친구에게도 쓰기", href: "/friends" }, guide: true });
+      else if (did.kind === "wrote") { loadKakao(); show({ text: `편지를 달았어요! ${did.to}님 트리에 편지 쓸 친구도 불러 볼까요? 오늘이 마지막 날이에요 💌`, action: { label: inviteLabel(did.to), run: () => void invite({ u: did.user, n: did.to }) }, guide: true }); }
       else show({ text: nm && nm.id !== "receive1" ? `링크를 보냈어요! ${nm.hint}` : "링크를 보냈어요! 편지가 오면 제가 알려 줄게요 💌", action: nm && nm.id !== "receive1" ? actionFor(nm) : undefined, guide: true });
       told = true;
     }

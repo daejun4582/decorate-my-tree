@@ -43,25 +43,31 @@ function tick() {
   for (const x of STAYS) if (total === x) once(`stay:${x}`);
 }
 
-/** 인스타 스토리 링크(?from=insta)로 들어온 방문이면, 그 뒤에 한 일도 따로 세요 */
-const INSTA: Partial<Record<Act, Act>> = { write: "iwrite", guestedit: "iedit", guestdone: "ijoin" };
+/** 표시가 붙은 링크(?from=insta 인스타 스토리, ?from=invite 편지 쓴 사람이 부른 친구)로 들어온 방문이면, 그 뒤에 한 일도 따로 세요 */
+const FROM = {
+  insta: { arrive: "frominsta", write: "iwrite", letter: "iletter", guestedit: "iedit", guestdone: "ijoin" },
+  invite: { arrive: "frominvite", write: "vwrite", letter: "vletter", guestedit: "vedit", guestdone: "vjoin" },
+} as const satisfies Record<string, Record<string, Act>>;
+type From = keyof typeof FROM;
+const fromNow = (): From | null => { const f = ss.get("from"); return f && f in FROM ? (f as From) : null; };
 
 export const track = {
   /** 이 방문에서 이걸 해 봤어요 (한 방문에 한 번만 세요) */
   act(a: Act) {
     once(`act:${a}`);
-    const i = INSTA[a];
-    if (i && ss.get("from") === "insta") once(`act:${i}`);
+    const f = fromNow(), i = f && (FROM[f] as Record<string, Act | undefined>)[a];
+    if (i) once(`act:${i}`);
   },
-  /** 인스타 스토리 링크로 들어온 방문인가요 */
-  fromInsta: () => ss.get("from") === "insta",
+  /** 편지를 달았어요 — 표시 링크로 온 방문이면 따로 세요 */
+  letter() { const f = fromNow(); if (f) once(`act:${FROM[f].letter}`); },
   screen(p: string) { path = p; viewed = ""; lastTouch = Date.now(); },
   start() {
     if (started) return;
     started = true; lastTouch = Date.now();
     once("visit");
     try {
-      if (new URLSearchParams(location.search).get("from") === "insta") { ss.set("from", "insta"); once("act:frominsta"); }
+      const f = new URLSearchParams(location.search).get("from");
+      if (f && f in FROM) { ss.set("from", f); once(`act:${FROM[f as From].arrive}`); }
     } catch { /* 괜찮아요 */ }
     const touch = () => { lastTouch = Date.now(); };
     for (const e of ["pointerdown", "pointermove", "keydown", "scroll", "touchmove"]) window.addEventListener(e, touch, { passive: true, capture: true });
