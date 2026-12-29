@@ -6,6 +6,8 @@
 
 🌐 **사이트: https://merry-treesmas.vercel.app**
 
+📌 **프로젝트 정리 (결과 숫자 · 대표 사례 · 배운 점):** [docs/PORTFOLIO.md](docs/PORTFOLIO.md)
+
 📈 **숫자를 보고 고친 기록과 마케팅 시도:** [docs/growth](docs/growth/README.md)
 
 나만의 3D 트리를 꾸미고 링크를 친구에게 보내면, 친구들이 트리에 장식으로 편지를 달아 줘요.
